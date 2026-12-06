@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#000000" />
     <title>我重生了，這一世我要奪回屬於我的獎狀！</title>
-    <!-- 俐方體11號 Cubic 11（SIL OFL 1.1，授權見 fonts/OFL-Cubic-11.txt）：12px 網格繁中點陣字 -->
+    <meta name="description" content="用雙手結印、用聲浪放大的 3D 網頁遊戲。改編自內湖高工畢業生撕獎狀的新聞。" />
     <link rel="preload" href="./fonts/Cubic_11.woff2" as="font" type="font/woff2" crossorigin />
     <style>
       @font-face {
@@ -15,14 +15,110 @@
         font-weight: 400;
         font-display: block;
       }
-      html,
+    </style>
+    <style>
+      :root {
+        --font: "Cubic 11", "Noto Sans TC", system-ui, sans-serif;
+        --white: #ffffff;
+        --black: #000000;
+        --yellow: #ffff00;
+        --paper: #f4e8c6;
+        --paper-ink: #2b1d12;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--black); color: var(--white); }
       body {
-        background: #000;
+        font-family: var(--font);
+        font-size: 16px;
+        line-height: 1.7;
+        min-height: 100svh;
+        display: flex;
+        flex-direction: column;
+      }
+      main {
+        flex: 1;
+        width: min(1080px, 100%);
+        margin: 0 auto;
+        padding: clamp(28px, 6vw, 72px) clamp(16px, 4vw, 40px);
+        display: flex;
+        flex-direction: column;
+        gap: clamp(24px, 4vw, 48px);
+        justify-content: center;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(28px, 5.6vw, 72px);
+        line-height: 1.2;
+        font-weight: 400;
+        max-width: 22ch;
+        text-wrap: balance;
+      }
+      .lead {
+        margin: 0;
+        font-size: clamp(16px, 1.2vw + 12px, 22px);
+        line-height: 1.7;
+        max-width: 46ch;
+      }
+      .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+      .btn {
+        display: inline-block;
+        border: 3px solid var(--white);
+        background: var(--white);
+        color: var(--black);
+        font: inherit;
+        font-size: clamp(16px, 1vw + 12px, 20px);
+        padding: 10px 24px;
+        text-decoration: none;
+        border-radius: 0;
+      }
+      .btn:hover, .btn:focus-visible { background: var(--yellow); border-color: var(--yellow); }
+      .btn.ghost { background: transparent; color: var(--white); }
+      .btn.ghost:hover, .btn.ghost:focus-visible { background: var(--yellow); color: var(--black); border-color: var(--yellow); }
+      :focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+      .cert {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+        gap: clamp(16px, 3vw, 40px);
+        align-items: center;
+        border-top: 4px solid var(--white);
+        padding-top: clamp(16px, 3vw, 28px);
+      }
+      .cert img { width: 100%; max-width: 360px; border: 4px solid var(--paper); image-rendering: pixelated; }
+      .cert p { margin: 0; color: #dddddd; max-width: 34ch; }
+      footer {
+        border-top: 4px solid var(--white);
+        padding: 16px clamp(16px, 4vw, 40px);
+        font-size: 12px;
+        color: #bbbbbb;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+      }
+      footer a { color: #ffffff; text-decoration: underline; text-underline-offset: 3px; }
+      @media (max-width: 720px) {
+        .cert { grid-template-columns: minmax(0, 1fr); }
       }
     </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <main>
+      <h1>我重生了，這一世我要奪回屬於我的獎狀！</h1>
+      <p class="lead">
+        用雙手結印、用聲浪放大的 3D 網頁遊戲。改編自內湖高工畢業生撕獎狀的新聞——這一世，你走進校園，把評選的黑箱一層一層打開。
+      </p>
+      <p class="actions">
+        <a class="btn" href="./game.html">玩遊戲</a>
+        <a class="btn ghost" href="./slides/index.html">看作品簡報</a>
+      </p>
+      <div class="cert">
+        <img src="./images/certificate.png" alt="遊戲結局生成的「勇氣獎：敢於追問真相的人」獎狀。" width="360" height="256" />
+        <p>打贏三幕，遊戲會生成一張「勇氣獎：敢於追問真相的人」。不用安裝，開瀏覽器就能玩；有鏡頭可以比手勢，沒有鏡頭也能用鍵盤。</p>
+      </div>
+    </main>
+    <footer>
+      <span>雲林找到田（#15）・NTNU CSIESA × GDGoC 再吃一次黑客松</span>
+      <a href="https://github.com/Ch3nYu1337/handseal-arena" target="_blank" rel="noreferrer">原始碼</a>
+      <a href="https://github.com/Ch3nYu1337/handseal-arena/blob/main/docs/%E4%BC%81%E7%95%AB%E6%9B%B8.md" target="_blank" rel="noreferrer">企畫書</a>
+    </footer>
   </body>
 </html>

@@ -65,10 +65,10 @@
   // ---- 遊玩連結 ----
   // 預覽頁是嵌在平台框裡的（麥克風會被擋），所以「玩遊戲」一律指到沙箱的獨立網址。
   // 沙箱每次重新部署會換網址：部署後把下面這行換成新的 sandbox URL 就好。
-  var PLAY_URL = 'https://haquaso-app.vito1317.com/sandbox/fQKYhcO2URI9L54vIdAhA9eu6vtPFQ1lOuFiZTJK/';
+  var PLAY_URL = 'https://haquaso-app.vito1317.com/sandbox/fQKYhcO2URI9L54vIdAhA9eu6vtPFQ1lOuFiZTJK/game.html';
   (function fixPlayLinks() {
     var root = window.location.pathname.replace(/\/?(?:public\/)?slides\/(?:index\.html)?$/, '/');
-    var game = PLAY_URL || root + 'index.html';
+    var game = PLAY_URL || root + 'game.html';
     Array.prototype.forEach.call(document.querySelectorAll('[data-play]'), function (a) {
       a.setAttribute('href', game);
       a.setAttribute('target', '_blank');

@@ -1259,6 +1259,15 @@ export default function App() {
     }
   }, [processDetectedHands, stopCamera, stopSimCamera, startSimCamera]);
 
+  // 加入房間後自動開啟感測器（玩家是按了「加入」才到這裡，仍算使用者操作）
+  const sensorsAutoStarted = useRef(false);
+  useEffect(() => {
+    if (!room || sensorsAutoStarted.current) return;
+    sensorsAutoStarted.current = true;
+    if (!mediaBlockedByEmbed('camera') && !handRef.current.active && !simRunningRef.current) void startCamera();
+    if (!mediaBlockedByEmbed('microphone')) void voiceEngineRef.current?.start();
+  }, [room, startCamera]);
+
   const toggleCamera = () => {
     if (camRunningRef.current) stopCamera();
     else void startCamera();
@@ -1407,7 +1416,12 @@ export default function App() {
           onAdventure={startAdventure}
           onFreeBattle={() => startFreeBattle(false)}
           onBossRush={startBossRush}
-          onMultiplayer={() => startFreeBattle(true)}
+          onMultiplayer={() => {
+            startFreeBattle(true);
+            // 進多人就直接把鏡頭與麥克風打開（預覽框不給用時會提示改用獨立網址）
+            if (!mediaBlockedByEmbed('camera') && !handRef.current.active && !simRunningRef.current) void startCamera();
+            if (!mediaBlockedByEmbed('microphone') && !voice.active) void voiceEngineRef.current?.start();
+          }}
           onSelectCharacter={() => {
             setSelectReturn('title');
             setScene('select');
