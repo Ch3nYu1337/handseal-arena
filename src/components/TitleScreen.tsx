@@ -117,9 +117,7 @@ interface TitleScreenProps {
     uiScale: number;
     onCycleUiScale: () => void;
     micActive: boolean;
-    speechActive: boolean;
     micError: string | null;
-    lastTranscript: string;
     onToggleMic: () => void;
   };
 }
@@ -249,10 +247,8 @@ export function TitleScreen({
               {settings.micError
                 ? `* ${settings.micError}`
                 : settings.micActive
-                  ? settings.speechActive
-                    ? `* 語音辨識中${settings.lastTranscript ? `：${settings.lastTranscript}` : '，說「火、水、雷」試試看'}`
-                    : '* 麥克風已開，但語音辨識沒啟動（需要 Chrome／Edge 與網路）'
-                  : '* 麥克風關閉。開啟後可以說「火、水、雷」結印、說「發射」放招。'}
+                  ? '* 麥克風已開：放招時喊多大聲，傷害就多高（1.0–1.75 倍）。'
+                  : '* 麥克風關閉。開啟後，放招時的音量與音高會變成傷害加成。'}
             </p>
             <button type="button" className="hud-btn sm" onClick={() => setSettingsOpen(false)}>
               關閉

@@ -166,7 +166,7 @@ export function CalibrationView({
         <header>
           <h2>Track 3 · 語音詠唱與聲學調校</h2>
           <span className={`pill ${voice.active ? 'positive' : ''}`}>
-            {voice.active ? (voice.speechActive ? 'MIC + 語音辨識中' : 'MIC 聲浪偵測中') : '待命'}
+            {voice.active ? 'MIC 聲浪偵測中' : '待命'}
           </span>
         </header>
 
@@ -185,15 +185,6 @@ export function CalibrationView({
             <div className="k">法術倍率</div>
             <div className="v mono hue-text">{voice.powerMultiplier.toFixed(2)}x</div>
           </div>
-        </div>
-
-        <div className="metric-mini" style={{ marginBottom: 12 }}>
-          <div className="k">最近辨識</div>
-          <div className="v mono" style={{ fontSize: 13 }}>
-            {voice.lastTranscript || '（還沒聽到）'}
-            {voice.lastMatchedKeyword ? ` → 「${voice.lastMatchedKeyword}」` : ''}
-          </div>
-          <div className="small muted">說火、水、雷、盾結印；說發射放招；說取消清空。</div>
         </div>
 
         <div className="range-row">

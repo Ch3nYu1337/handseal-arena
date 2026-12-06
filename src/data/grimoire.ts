@@ -21,7 +21,6 @@ export const SEALS: Record<SealId, SealDefinition> = {
     softBg: 'rgba(217, 72, 38, 0.14)',
     pitchHz: 293.66, // D4
     role: '高爆發攻擊 · 組合蒸發／超載',
-    voiceKeywords: ['火', '炎', '燒', '爆', '火球', 'fire', 'flame'],
   },
   water: {
     id: 'water',
@@ -36,7 +35,6 @@ export const SEALS: Record<SealId, SealDefinition> = {
     softBg: 'rgba(29, 95, 191, 0.15)',
     pitchHz: 392.0, // G4
     role: '克制炎魔 · 兼顧回復生命',
-    voiceKeywords: ['水', '冰', '浪', '癒', 'water', 'ice', 'heal'],
   },
   thunder: {
     id: 'thunder',
@@ -51,7 +49,6 @@ export const SEALS: Record<SealId, SealDefinition> = {
     softBg: 'rgba(201, 138, 0, 0.15)',
     pitchHz: 440.0, // A4
     role: '高速暴擊 · 快速擊碎首領護盾',
-    voiceKeywords: ['雷', '電', '閃', '雷擊', 'thunder', 'lightning', 'bolt'],
   },
   earth: {
     id: 'earth',
@@ -66,36 +63,12 @@ export const SEALS: Record<SealId, SealDefinition> = {
     softBg: 'rgba(46, 125, 91, 0.15)',
     pitchHz: 329.63, // E4
     role: '展開護盾 · 格擋並反彈首領重擊',
-    voiceKeywords: ['盾', '防', '擋', '護盾', '拳', 'shield', 'guard'],
   },
 };
 
 export const SEAL_ORDER: SealId[] = ['fire', 'water', 'thunder', 'earth'];
 export const REQUIRED_SEALS_TO_CAST = 3;
 
-export const CAST_VOICE_KEYWORDS = [
-  '放',
-  '發動',
-  '釋放',
-  '詠唱',
-  '破',
-  '斬',
-  '射',
-  '轟',
-  '去吧',
-  '大招',
-  '奧義',
-  '發射',
-  '出擊',
-  '開火',
-  '放招',
-  'cast',
-  'burst',
-  'release',
-  'strike',
-  'boom',
-  'ult',
-];
 
 /** Clean, memorable 9-spell Grimoire: 1 Ultimate + 4 Dual Combos + 4 Single Quick Spells */
 export const SPELL_RECIPES: SpellRecipe[] = [

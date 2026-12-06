@@ -3,7 +3,7 @@ import { BOSSES, REQUIRED_SEALS_TO_CAST, SEALS, resolveSpell } from './data/grim
 import { BattleEngine } from './engine/battleEngine';
 import { VoiceChantEngine } from './audio/voiceEngine';
 import { BootScreen } from './components/hud/BootScreen';
-import { MicCaption, VoiceCastBanner, VoiceKeyword, VoiceStatus } from './components/hud/VoiceFeedback';
+import { VoiceCastBanner } from './components/hud/VoiceFeedback';
 import { loadQuality, nextQuality, QUALITY_LABEL, saveQuality, type QualityPref } from './three/quality';
 import { isEmbedPermissionError, mediaBlockedByEmbed } from './ui/mediaAccess';
 import { spellSynth } from './audio/spellSynth';
@@ -92,16 +92,11 @@ const INITIAL_HAND: HandTelemetry = {
 const INITIAL_VOICE: VoiceTelemetry = {
   active: false,
   error: null,
-  speechSupported: typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window),
-  speechActive: false,
   rms: 0,
   peakRms: 0,
   pitchHz: 0,
   pitchZone: 'mid',
   powerMultiplier: 1.0,
-  lastTranscript: '',
-  lastMatchedKeyword: null,
-  keywordAt: 0,
   waveform: new Array(40).fill(0),
 };
 
@@ -829,32 +824,7 @@ export default function App() {
         // Microphone strictly provides real-time Voice Overdrive (1.0x-1.75x), Pitch Crit/Break,
         // and chant keyword bonuses when you swipe apart — ambient noise or speaker audio NEVER auto-fires spells!
         onShoutCast: () => {
-          // 聲音不會自己放招：要說「發射」，或用手把三印划開
-        },
-        onVoiceSealHint: undefined,
-        onVoiceSeal: (seal) => {
-          // 說出屬性口令＝結印（沒開鏡頭也能用）
-          engineRef.current?.queueSeal(seal);
-        },
-        onVoiceCancel: () => {
-          engineRef.current?.clearSeals();
-        },
-        onVoiceCast: () => {
-          const e = engineRef.current;
-          if (!e) return;
-          const snap = e.peekSnapshot();
-          if (snap.phase !== 'fighting' || snap.playerDown) return;
-          if (snap.sealQueue.length < REQUIRED_SEALS_TO_CAST) {
-            const left = REQUIRED_SEALS_TO_CAST - snap.sealQueue.length;
-            e.voiceHint(`還差 ${left} 個印`);
-            return;
-          }
-          const ve = voiceEngineRef.current;
-          const vt = ve?.getTelemetry();
-          const mult = vt && vt.active ? Math.max(1.0, vt.powerMultiplier) : 1.0;
-          const zone: PitchZone = vt && vt.active ? vt.pitchZone : 'mid';
-          const kw = (ve?.takeKeyword() ?? null) || '發射';
-          e.castQueuedSpell(mult, zone, kw, aimStateRef.current);
+          // 只做聲浪加成；放招一律用手勢或鍵盤
         },
       },
       (t) => {
@@ -912,7 +882,7 @@ export default function App() {
           const vt = ve?.getTelemetry();
           const mult = vt && vt.active ? Math.max(1.0, vt.powerMultiplier) : 1.0;
           const zone: PitchZone = vt && vt.active ? vt.pitchZone : 'mid';
-          const kw = vt && vt.active ? (ve?.takeKeyword() ?? null) : null;
+          const kw = null;
           engineRef.current.castQueuedSpell(mult, zone, kw, aimStateRef.current);
         }
       }
@@ -1459,9 +1429,7 @@ export default function App() {
             uiScale,
             onCycleUiScale: cycleUiScale,
             micActive: voice.active,
-            speechActive: voice.speechActive,
             micError: voice.error,
-            lastTranscript: voice.lastTranscript,
             onToggleMic: toggleMic,
           }}
 />
@@ -2010,7 +1978,6 @@ export default function App() {
         )}
 
         {scene === 'battle' && <VoiceCastBanner battle={battle} />}
-        <VoiceKeyword voice={voice} />
 
         {/* 底部置中：Undertale 戰鬥框 */}
         <div className="hud-bottom-center">
@@ -2176,14 +2143,6 @@ export default function App() {
         {scene === 'battle' && <GameOverScreen {...phaseProps} />}
       </div>
 
-      <MicCaption voice={voice} offset={scene === 'battle' && battle.phase === 'fighting'} />
-      <VoiceStatus
-        voice={voice}
-        onRetry={() => {
-          voiceEngineRef.current?.stop();
-          window.setTimeout(() => void voiceEngineRef.current?.start(), 200);
-        }}
-      />
 
       {embedNotice && (
         <div className={`ut-box embed-banner${scene === 'battle' ? ' is-battle' : ''}`} role="status">

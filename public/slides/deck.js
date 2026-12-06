@@ -62,14 +62,17 @@
     }
   });
 
-  // ---- 遊玩連結：依目前位置算出遊戲網址（sandbox / preview 換網址也跟著換） ----
+  // ---- 遊玩連結 ----
+  // 預覽頁是嵌在平台框裡的（麥克風會被擋），所以「玩遊戲」一律指到沙箱的獨立網址。
+  // 沙箱每次重新部署會換網址：部署後把下面這行換成新的 sandbox URL 就好。
+  var PLAY_URL = 'https://haquaso.vito1317.com/sandbox/7yyjMUsLvuW8FBMSSw3VWNbAw3UnTKnuGLu0lvys/';
   (function fixPlayLinks() {
-    var path = window.location.pathname;
-    // /public/slides/index.html（平台預覽）或 /slides/index.html（部署後）都要指回站台根目錄
-    var root = path.replace(/\/?(?:public\/)?slides\/(?:index\.html)?$/, '/');
-    var game = root + 'index.html';
+    var root = window.location.pathname.replace(/\/?(?:public\/)?slides\/(?:index\.html)?$/, '/');
+    var game = PLAY_URL || root + 'index.html';
     Array.prototype.forEach.call(document.querySelectorAll('[data-play]'), function (a) {
       a.setAttribute('href', game);
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noreferrer');
     });
   })();
 

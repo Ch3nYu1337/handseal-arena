@@ -805,7 +805,6 @@ export class BattleEngine {
         seq: ++this.voiceCastSeq,
         mult: voiceMult,
         zone: pitchZone,
-        keyword: keyword ?? null,
         ultimate: isUltimateTrigger,
       };
     }
@@ -837,10 +836,6 @@ export class BattleEngine {
     if (isOverdrive) {
       this.state.voiceOverdrives += 1;
       tags.push(`聲浪過載 ${voiceMult.toFixed(2)}x`);
-    }
-    if (keyword) {
-      dmg *= 1.12;
-      tags.push(`詠唱「${keyword}」`);
     }
     if (recipe.basePower > 0 && !isMiss) {
       if (recipe.element === this.state.bossWeakness || recipe.element === 'arcane') {

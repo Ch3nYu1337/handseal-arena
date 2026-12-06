@@ -24,7 +24,6 @@ export interface SealDefinition {
   softBg: string;
   pitchHz: number;
   role: string;
-  voiceKeywords: string[];
 }
 
 export type SpellKind = 'attack' | 'shield' | 'hybrid' | 'ultimate';
@@ -123,17 +122,12 @@ export interface HandTelemetry {
 export interface VoiceTelemetry {
   active: boolean;
   error: string | null;
-  speechSupported: boolean;
-  speechActive: boolean;
   rms: number;
   peakRms: number;
   pitchHz: number;
   pitchZone: PitchZone;
+  /** 音量對應的傷害倍率 1.0–1.75 */
   powerMultiplier: number;
-  lastTranscript: string;
-  lastMatchedKeyword: string | null;
-  /** 最近一次聽到口令的時間（performance.now；0 = 沒聽過），畫面用它決定要不要跳提示 */
-  keywordAt: number;
   waveform: number[];
 }
 
@@ -227,7 +221,6 @@ export interface BattleSnapshot {
     seq: number;
     mult: number;
     zone: 'low' | 'mid' | 'high';
-    keyword: string | null;
     ultimate: boolean;
   } | null;
   spellsCast: number;

@@ -3936,23 +3936,6 @@ input[type="range"] {
   }
 }
 
-.mic-caption {
-  position: fixed;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  z-index: 35;
-  max-width: min(760px, calc(100vw - 32px));
-  margin: 0;
-  padding: 6px 16px;
-  background: rgba(0, 0, 0, 0.85);
-  border: 2px solid #ffffff;
-  color: #ffffff;
-  font-size: 16px;
-  line-height: 1.5;
-  text-align: center;
-  pointer-events: none;
-}
 
 .mic-caption.is-above-battle {
   bottom: 200px;
@@ -3976,22 +3959,6 @@ input[type="range"] {
   vertical-align: middle;
 }
 
-/* 口令提示：喊出來就跳「口令『破』」 */
-.voice-keyword {
-  position: fixed;
-  left: 50%;
-  top: 23%;
-  transform: translateX(-50%);
-  z-index: 45;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 6px 16px;
-  background: #000000;
-  border: 3px solid #ffff00;
-  pointer-events: none;
-  animation: keywordPop 2600ms steps(8) both;
-}
 
 .voice-keyword span {
   font-size: 13px;
@@ -4037,24 +4004,6 @@ input[type="range"] {
   color: #ffff00;
 }
 
-/* 語音辨識沒起來時的原因說明 */
-.voice-status {
-  position: fixed;
-  left: 50%;
-  top: 12px;
-  transform: translateX(-50%);
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: min(720px, calc(100vw - 24px));
-  padding: 6px 12px;
-  background: #000000;
-  border: 2px solid #ff7f27;
-  color: #ffffff;
-  font-size: 12px;
-  line-height: 1.5;
-}
 
 .voice-status .hud-btn.sm {
   font-size: 12px;
