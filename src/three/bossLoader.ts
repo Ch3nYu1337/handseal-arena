@@ -1,5 +1,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+
+/** Draco 解碼器：模型改用 Draco 壓縮，首頁載入量從 16MB 降到不到 1MB */
+let dracoLoader: DRACOLoader | null = null;
+function gltfLoader() {
+  const loader = new GLTFLoader();
+  if (!dracoLoader) {
+    dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+  }
+  loader.setDRACOLoader(dracoLoader);
+  return loader;
+}
 import { BOSSES } from '../data/grimoire';
 
 export interface CustomBossBones {
@@ -59,7 +72,7 @@ export function preloadBossGltf(
   url = BOSS_GLB_URL
 ): Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }> {
   if (cachedGltfPromise) return cachedGltfPromise;
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   cachedGltfPromise = new Promise((resolve, reject) => {
     loader.load(
       url,
@@ -82,7 +95,7 @@ export function preloadBossGltf(
  */
 /** 另外載入一份獨立的首領模型（不跟戰鬥畫面共用同一個物件，例如地圖像素圖烘焙用） */
 export function loadPrivateBossGltf(): Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }> {
-  return new GLTFLoader().loadAsync(BOSS_GLB_URL).then((g) => ({ scene: g.scene, animations: g.animations }));
+  return gltfLoader().loadAsync(BOSS_GLB_URL).then((g) => ({ scene: g.scene, animations: g.animations }));
 }
 
 /**

@@ -282,7 +282,17 @@ function handleClientMessage(client, msg) {
   }
 
   if (msg.type === 'coop_spell') {
-    const spellDamage = clampNum(msg.damage, 0, 5000) || 0;
+    let spellDamage = clampNum(msg.damage, 0, 5000) || 0;
+    // 隊友聯動：1.5 秒內有另一位隊友施放同屬性，傷害 +30%
+    const nowSpell = Date.now();
+    const last = room.lastSpell;
+    const isCombo =
+      Boolean(last) &&
+      last.fromId !== clientId &&
+      last.element === msg.element &&
+      nowSpell - last.at < 1500;
+    if (isCombo) spellDamage = Math.round(spellDamage * 1.3);
+    room.lastSpell = { fromId: clientId, element: msg.element, at: nowSpell, name: player.name };
     if (spellDamage > 0) player.totalDamage = Math.min(9_999_999, player.totalDamage + spellDamage);
     broadcastRoom(
       room,
@@ -296,6 +306,8 @@ function handleClientMessage(client, msg) {
         element: typeof msg.element === 'string' ? msg.element.slice(0, 12) : undefined,
         color: typeof msg.color === 'string' ? msg.color.slice(0, 16) : undefined,
         damage: spellDamage,
+        combo: isCombo || undefined,
+        comboWith: isCombo && last ? last.name : undefined,
         armorBreak: clampNum(msg.armorBreak, 0, 999) || 0,
         isCrit: Boolean(msg.isCrit),
         isUltimate: Boolean(msg.isUltimate),

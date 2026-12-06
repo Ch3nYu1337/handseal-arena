@@ -1,6 +1,6 @@
 import type { PitchZone, SealId, VoiceTelemetry } from '../types/game';
 import { CAST_VOICE_KEYWORDS, SEALS, SEAL_ORDER } from '../data/grimoire';
-import { keywordPinyin, loadPinyin, normalizeVoiceText, toPinyinStream } from '../data/voiceAliases';
+import { keywordPinyin, loadPinyin, loosePinyinMatch, normalizeVoiceText, toPinyinSyllables, toPinyinStream } from '../data/voiceAliases';
 
 export interface VoiceCallbacks {
   onShoutCast: (powerMultiplier: number, pitchZone: PitchZone, keyword: string | null) => void;
@@ -9,13 +9,24 @@ export interface VoiceCallbacks {
   onVoiceSeal?: (seal: SealId, transcript: string) => void;
   /** 用「說」的放招：聽到「發射」「去吧」「奧義」等指令 */
   onVoiceCast?: (transcript: string) => void;
+  /** 說「取消」「重來」清空已結的印 */
+  onVoiceCancel?: (transcript: string) => void;
 }
 
+interface SpeechAlternative {
+  transcript: string;
+}
+interface SpeechResult {
+  isFinal?: boolean;
+  length: number;
+  [index: number]: SpeechAlternative;
+}
 interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
-  onresult: ((ev: { results: ArrayLike<{ isFinal?: boolean; 0: { transcript: string } }> }) => void) | null;
+  maxAlternatives?: number;
+  onresult: ((ev: { results: ArrayLike<SpeechResult> }) => void) | null;
   onerror: ((ev: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -49,6 +60,8 @@ export class VoiceChantEngine {
   private lastSealResultIdx = -1;
   private lastVoiceCastAt = 0;
   private simIdx = -10;
+  /** 已經處理到第幾個辨識結果（避免同一句被重複排印） */
+  private lastResultCount = 0;
   private peakRms = 0;
   private simImpulse = 0;
 
@@ -224,17 +237,31 @@ export class VoiceChantEngine {
       rec.lang = 'zh-TW';
       rec.continuous = true;
       rec.interimResults = true;
+      // 多要幾個辨識候選：第一個聽錯，第二、三個常常是對的
+      rec.maxAlternatives = 3;
 
       rec.onresult = (event) => {
-        const idx = event.results.length - 1;
-        if (idx < 0) return;
-        const transcript = (event.results[idx][0]?.transcript || '').trim();
-        if (!transcript) return;
-        this.handleTranscript(transcript, idx);
+        if (this.lastResultCount > event.results.length) this.lastResultCount = 0;
+        for (let i = this.lastResultCount; i < event.results.length; i++) {
+          const result = event.results[i];
+          let hit = false;
+          for (let a = 0; a < (result?.length || 0) && !hit; a++) {
+            const transcript = (result[a]?.transcript || '').trim();
+            if (transcript) hit = this.handleTranscript(transcript, i * 10 + a);
+          }
+          if (hit) break;
+        }
+        this.lastResultCount = event.results.length;
       };
 
-      rec.onerror = () => {
-        // Silent recovery on no-speech / aborted
+      rec.onerror = (ev) => {
+        // 只有「真的不能辨識」才提示，其餘（沒聽到聲音、中途取消）靜靜恢復
+        const reason = String(ev?.error || '');
+        if (reason === 'not-allowed' || reason === 'service-not-allowed') {
+          this.telemetry = { ...this.telemetry, speechActive: false, error: '麥克風或語音辨識被瀏覽器拒絕' };
+        } else if (reason === 'network') {
+          this.telemetry = { ...this.telemetry, speechActive: false, error: '語音辨識需要網路（Chrome／Edge）' };
+        }
       };
 
       rec.onend = () => {
@@ -242,6 +269,7 @@ export class VoiceChantEngine {
         this.consumedResultIdx = -1;
         this.keywordResultIdx = -1;
         this.lastSealResultIdx = -1;
+        this.lastResultCount = 0;
         if (this.running) {
           try {
             rec.start();
@@ -261,25 +289,36 @@ export class VoiceChantEngine {
 
 
   /** 一句辨識結果的處理（真的語音與測試／示範共用同一套判斷） */
-  /** 比對一個詞：先比字，再比拼音（鹽＝炎、累＝雷、貨＝火……） */
-  private hitKeyword(lower: string, stream: string | null, keyword: string): boolean {
+  /** 比對一個詞：先比字，再比拼音（鹽＝炎、累＝雷、貨＝火……），最後容許差一個音 */
+  private hitKeyword(lower: string, stream: string | null, keyword: string, syllables: string[] | null = null): boolean {
     if (lower.includes(keyword)) return true;
     if (!stream) return false;
     const p = keywordPinyin(keyword);
-    return Boolean(p && stream.includes(p));
+    if (p && stream.includes(p)) return true;
+    return loosePinyinMatch(syllables, keyword);
   }
 
-  private handleTranscript(transcript: string, idx: number) {
+  private handleTranscript(transcript: string, idx: number): boolean {
     // 先做同音校正（炎→鹽、雷→累…），玩家唸對音就好
     const lower = normalizeVoiceText(transcript).toLowerCase();
     const stream = toPinyinStream(transcript);
+    const syllables = toPinyinSyllables(transcript);
+
+    // 找屬性前先把「放」「發射」這類指令字拿掉：不然「放火」的「放」會被聽成「防」（盾）
+    let sealText = transcript;
+    for (const w of CAST_VOICE_KEYWORDS) {
+      if (w.length >= 1 && sealText.includes(w)) sealText = sealText.split(w).join('');
+    }
+    const sealLower = normalizeVoiceText(sealText).toLowerCase();
+    const sealStream = toPinyinStream(sealText);
+    const sealSyllables = toPinyinSyllables(sealText);
 
         // Check cast keywords first
-        const castHit = CAST_VOICE_KEYWORDS.find((kw) => this.hitKeyword(lower, stream, kw));
+        const castHit = CAST_VOICE_KEYWORDS.find((kw) => this.hitKeyword(lower, stream, kw, syllables));
         // Check elemental seal keywords（一句話裡可以有好幾個：火水雷）
         const sealMatches: Array<{ id: SealId; kw: string; at: number }> = [];
         for (const sId of SEAL_ORDER) {
-          const kw = SEALS[sId].voiceKeywords.find((k) => this.hitKeyword(lower, stream, k));
+          const kw = SEALS[sId].voiceKeywords.find((k) => this.hitKeyword(sealLower, sealStream, k, sealSyllables));
           if (!kw) continue;
           const at = lower.indexOf(kw) >= 0 ? lower.indexOf(kw) : 900 + SEAL_ORDER.indexOf(sId);
           sealMatches.push({ id: sId, kw, at });
@@ -308,9 +347,17 @@ export class VoiceChantEngine {
         const isCastWord = Boolean(
           castHit &&
             ['發射', '去吧', '大招', '奧義', '放招', '出擊', '開火', 'cast', 'burst', 'release', 'strike', 'boom', 'ult'].some((w) =>
-              this.hitKeyword(lower, stream, w)
+              this.hitKeyword(lower, stream, w, syllables)
             )
         );
+        // 取消：說「取消」「重來」就清空已結的印
+        if (!isCastWord && ['取消', '清除', '重來', '收回', '算了'].some((w) => this.hitKeyword(lower, stream, w, syllables))) {
+          if (now - this.lastVoiceCastAt > 700) {
+            this.lastVoiceCastAt = now;
+            this.callbacks.onVoiceCancel?.(transcript);
+          }
+        }
+
         // 一句話講「火水雷」就依序排三個印；同一段辨識結果只算一次
         if (sealMatches.length > 0 && idx !== this.lastSealResultIdx && now - this.lastSealAt > 250) {
           this.lastSealResultIdx = idx;
@@ -336,11 +383,12 @@ export class VoiceChantEngine {
             matched || transcript.slice(-6)
           );
         }
+    return Boolean(castHit || sealMatches.length > 0);
   }
 
   /** 測試或示範用：直接把一句話丟進辨識流程 */
   simulateSpeech(transcript: string) {
-    this.handleTranscript(transcript.trim(), this.simIdx--);
+    return this.handleTranscript(transcript.trim(), this.simIdx--);
   }
 
   private computePowerMultiplier(rms: number): number {

@@ -1,5 +1,17 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+
+let dracoLoader: DRACOLoader | null = null;
+function gltfLoader() {
+  const loader = new GLTFLoader();
+  if (!dracoLoader) {
+    dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+  }
+  loader.setDRACOLoader(dracoLoader);
+  return loader;
+}
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { getCharacter, type CharacterId, type MageCharacter } from '../data/characters';
 
@@ -42,7 +54,7 @@ const templates = new Map<CharacterId, Promise<GLTF>>();
 export function loadCharacterTemplate(id: CharacterId): Promise<GLTF> {
   let p = templates.get(id);
   if (!p) {
-    p = new GLTFLoader().loadAsync(getCharacter(id).url).catch((err) => {
+    p = gltfLoader().loadAsync(getCharacter(id).url).catch((err) => {
       templates.delete(id);
       throw err;
     });

@@ -181,7 +181,6 @@ export default function App() {
       // ignore
     }
   };
-  const [ttsEnabled, setTtsEnabled] = useState(false);
   const [holdMs, setHoldMs] = useState(240);
   const [shoutThreshold, setShoutThreshold] = useState(0.12);
 
@@ -822,11 +821,7 @@ export default function App() {
     utSfx.setMuted(next);
   };
 
-  const toggleTts = () => {
-    const next = !ttsEnabled;
-    setTtsEnabled(next);
-    spellSynth.setTtsEnabled(next);
-  };
+
 
   useEffect(() => {
     const ve = new VoiceChantEngine(
@@ -840,6 +835,9 @@ export default function App() {
         onVoiceSeal: (seal) => {
           // 說出屬性口令＝結印（沒開鏡頭也能用）
           engineRef.current?.queueSeal(seal);
+        },
+        onVoiceCancel: () => {
+          engineRef.current?.clearSeals();
         },
         onVoiceCast: () => {
           const e = engineRef.current;
@@ -2206,8 +2204,6 @@ export default function App() {
                 onChangeHoldMs={setHoldMs}
                 shoutThreshold={shoutThreshold}
                 onChangeShoutThreshold={setShoutThreshold}
-                ttsEnabled={ttsEnabled}
-                onToggleTts={toggleTts}
                 uiScale={uiScale}
                 onChangeUiScale={handleChangeUiScale}
                 reduceMotion={reduceMotion}

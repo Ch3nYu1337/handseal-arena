@@ -7,7 +7,6 @@ import { BOSS_VOICE } from '../data/bossVoice';
 class SpellSynthEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
-  private ttsEnabled = false;
   private awardRawBytes: Promise<ArrayBuffer | null> | null = null;
   private awardBuffer: AudioBuffer | null = null;
   private awardDecoding: Promise<AudioBuffer | null> | null = null;
@@ -223,26 +222,6 @@ class SpellSynthEngine {
       const offset = Math.min(line.offset ?? 0, Math.max(0, buf.duration - 0.05));
       src.start(0, offset, Math.min(line.duration, buf.duration - offset));
     });
-  }
-
-  setTtsEnabled(enabled: boolean) {
-    this.ttsEnabled = enabled;
-  }
-
-  speak(text: string) {
-    if (!this.ttsEnabled || this.muted) return;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'zh-TW';
-      u.rate = 1.2;
-      u.pitch = 1.05;
-      u.volume = 0.72;
-      window.speechSynthesis.speak(u);
-    } catch {
-      // ignore TTS failures
-    }
   }
 
   // ---------------------------------------------------------------------------

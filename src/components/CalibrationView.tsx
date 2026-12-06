@@ -1,4 +1,4 @@
-import { Camera, Mic, Sparkles, Type, Volume2, Zap } from 'lucide-react';
+import { Camera, Mic, Sparkles, Type, Zap } from 'lucide-react';
 import { SEALS } from '../data/grimoire';
 import type { HandTelemetry, SealId, VoiceTelemetry } from '../types/game';
 import type { UiScaleOption } from '../App';
@@ -11,8 +11,6 @@ interface CalibrationViewProps {
   onChangeHoldMs: (ms: number) => void;
   shoutThreshold: number;
   onChangeShoutThreshold: (val: number) => void;
-  ttsEnabled: boolean;
-  onToggleTts: () => void;
   uiScale: UiScaleOption;
   onChangeUiScale: (scale: UiScaleOption) => void;
   reduceMotion: boolean;
@@ -33,8 +31,6 @@ export function CalibrationView({
   onChangeHoldMs,
   shoutThreshold,
   onChangeShoutThreshold,
-  ttsEnabled,
-  onToggleTts,
   uiScale,
   onChangeUiScale,
   reduceMotion,
@@ -191,6 +187,15 @@ export function CalibrationView({
           </div>
         </div>
 
+        <div className="metric-mini" style={{ marginBottom: 12 }}>
+          <div className="k">最近辨識</div>
+          <div className="v mono" style={{ fontSize: 13 }}>
+            {voice.lastTranscript || '（還沒聽到）'}
+            {voice.lastMatchedKeyword ? ` → 「${voice.lastMatchedKeyword}」` : ''}
+          </div>
+          <div className="small muted">說火、水、雷、盾結印；說發射放招；說取消清空。</div>
+        </div>
+
         <div className="range-row">
           <div>
             <div style={{ fontWeight: 500 }}>聲浪加成門檻</div>
@@ -211,20 +216,7 @@ export function CalibrationView({
           </div>
         </div>
 
-        <div className="range-row">
-          <div>
-            <div style={{ fontWeight: 500 }}>系統語音播報（Web Speech TTS）</div>
-            <div className="small muted">施放奧義與破防時語音播報（使用麥克風時建議關閉以避免回授）</div>
-          </div>
-          <button
-            type="button"
-            className={`btn sm ${ttsEnabled ? 'active-toggle' : 'ghost'}`}
-            onClick={onToggleTts}
-          >
-            <Volume2 size={14} />
-            {ttsEnabled ? '已開啟' : '已關閉'}
-          </button>
-        </div>
+        
 
         <div className="range-row">
           <div>

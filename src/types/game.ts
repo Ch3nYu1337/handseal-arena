@@ -297,6 +297,9 @@ export interface CoopSpellEvent {
   voiceMult: number;
   healAll?: number;
   shieldAll?: number;
+  /** 兩位隊友 1.5 秒內同屬性施放：伺服器加成 +30% 並標記 */
+  combo?: boolean;
+  comboWith?: string;
 }
 
 export interface SyncedBossState {

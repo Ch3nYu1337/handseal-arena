@@ -113,6 +113,9 @@ export function MicCaption({ voice, offset }: { voice: VoiceTelemetry; offset: b
   return (
     <p className={`mic-caption${offset ? ' is-above-battle' : ''}`} key={key} aria-live="polite">
       <span className="mic-tag" aria-hidden="true">MIC</span> {highlightKeyword(line, voice.lastMatchedKeyword)}
+      {voice.lastMatchedKeyword && !line.includes(voice.lastMatchedKeyword) && (
+        <span className="mic-map"> → 「{voice.lastMatchedKeyword}」</span>
+      )}
     </p>
   );
 }

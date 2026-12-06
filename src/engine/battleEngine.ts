@@ -646,7 +646,6 @@ export class BattleEngine {
           `${actorLabel ? `${actorLabel} 協助` : ''}擊碎「${this.state.intent.nameZh}」！首領進入 4.8 秒破防狀態。`,
           'positive'
         );
-        spellSynth.speak('破防成功');
         this.intentCounter++;
         this.state.intent = this.rollNextIntent(this.state.bossIndex, this.intentCounter);
       }
@@ -954,7 +953,6 @@ export class BattleEngine {
 
     spellSynth.playSpellCast(recipe, voiceMult, isCrit);
     if (isUltimateTrigger) {
-      spellSynth.speak('禁術，天元破！');
     }
 
     this.addLog(
@@ -1051,7 +1049,13 @@ export class BattleEngine {
         ev.isCrit ? 1.25 : 1.0,
         `${ev.fromName} · ${ev.spellName}`
       );
-      this.addLog('COOP', `[${ev.fromName}] 施放 ${ev.spellName} 造成 ${ev.damage} 傷害！`, 'hue');
+      this.addLog(
+        'COOP',
+        ev.combo
+          ? `[${ev.fromName}] 與${ev.comboWith ?? '隊友'}同屬性聯動！${ev.spellName} 造成 ${ev.damage} 傷害（+30%）！`
+          : `[${ev.fromName}] 施放 ${ev.spellName} 造成 ${ev.damage} 傷害！`,
+        'hue'
+      );
     }
 
     if (ev.healAll && ev.healAll > 0) {
@@ -1212,18 +1216,15 @@ export class BattleEngine {
         `無盡第 ${this.state.endlessWave} 波突破！擊敗 ${boss.nameZh}，剩餘 HP ${Math.round(this.state.playerHp)}/${this.state.playerMaxHp}（血量將延續至下一波）。`,
         'positive'
       );
-      spellSynth.speak(`第${this.state.endlessWave}波突破`);
       return;
     }
 
     if (this.state.bossIndex < BOSSES.length - 1) {
       this.state.phase = 'stage_clear';
       this.addLog('SYSTEM', `擊敗 ${boss.nameZh}！準備迎戰下一位首領。`, 'positive');
-      spellSynth.speak(`擊敗${boss.nameZh}`);
     } else {
       this.state.phase = 'victory';
       this.addLog('SYSTEM', `全三關制霸！最終總分 ${this.state.score.toLocaleString()}。`, 'positive');
-      spellSynth.speak('恭喜通關，全首領制霸');
     }
   }
 
