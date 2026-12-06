@@ -82,8 +82,15 @@ export function BootScreen({ onDone }: BootProps) {
             return;
           }
           try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-            stream.getTracks().forEach((t) => t.stop());
+            // 分開要：只有麥克風或只有鏡頭也照樣能玩
+            const [video, audio] = await Promise.allSettled([
+              navigator.mediaDevices.getUserMedia({ video: true }),
+              navigator.mediaDevices.getUserMedia({ audio: true }),
+            ]);
+            for (const r of [video, audio]) if (r.status === 'fulfilled') r.value.getTracks().forEach((t) => t.stop());
+            if (video.status === 'rejected' && audio.status === 'rejected') throw video.reason;
+            const missing = [video.status === 'rejected' ? '鏡頭' : '', audio.status === 'rejected' ? '麥克風' : ''].filter(Boolean);
+            if (missing.length) setNote(`沒有取得${missing.join('與')}權限，進遊戲後可以在右上角重新開啟。`);
           } catch (err) {
             setNote(
               isEmbedPermissionError(err)
