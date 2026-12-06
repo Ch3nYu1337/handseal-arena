@@ -219,6 +219,15 @@ export interface BattleSnapshot {
   totalDamage: number;
   perfectParries: number;
   voiceOverdrives: number;
+  /** 最近一次放招時的聲音加成（要在大字提示用） */
+  voiceCast: {
+    /** 序號：每次放招 +1，方便 UI 判斷是新的一招 */
+    seq: number;
+    mult: number;
+    zone: 'low' | 'mid' | 'high';
+    keyword: string | null;
+    ultimate: boolean;
+  } | null;
   spellsCast: number;
   elapsedSec: number;
   lastSpellName: string | null;

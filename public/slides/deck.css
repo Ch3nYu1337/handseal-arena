@@ -1,0 +1,900 @@
+/* 作品簡報：Colour chapters（direction 2119059698）
+   配色與字型沿用遊戲本身：黑底、白框、獎狀羊皮紙、三幕色（火紅／雷藍／勇氣金）。 */
+
+:root {
+  --font: "Cubic 11", "Noto Sans TC", system-ui, sans-serif;
+
+  --black: #000000;
+  --white: #ffffff;
+  --paper: #f4e8c6;
+  --paper-ink: #2b1d12;
+  --paper-note: #6b4a24;
+  --fire: #b3261e;
+  --thunder: #16324f;
+  --gold: #ffd84a;
+  --gold-ink: #1a1206;
+  --cream: #ffffff;
+  --cream-ink: #000000;
+  --accent: #ffff00;
+
+  --s-small: 13px;
+  --s-body: 18px;
+  --s-lead: clamp(18px, 1.1vw + 14px, 24px);
+  --s-head: clamp(28px, 2.4vw + 20px, 48px);
+  --s-hero: clamp(28px, 6.6vw, 96px);
+  --s-mark: var(--s-head);
+
+  --pad: clamp(20px, 4vw, 64px);
+  --gap-section: clamp(64px, 8vw, 128px);
+  --bar-h: 52px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 12px;
+}
+
+body {
+  margin: 0;
+  background: var(--black);
+  color: var(--white);
+  font-family: var(--font);
+  font-size: var(--s-body);
+  line-height: 1.75;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* ---------- 導覽列（flat，只有字） ---------- */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--bar-h);
+  padding: 10px var(--pad);
+  background: var(--black);
+  color: var(--white);
+}
+
+.bar-name {
+  font-size: var(--s-small);
+  line-height: 1.4;
+  max-width: 42ch;
+}
+
+.bar-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 28px);
+  font-size: var(--s-small);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.bar-links a {
+  text-decoration: none;
+  padding: 4px 2px;
+  border-bottom: 2px solid transparent;
+}
+
+.bar-links a:hover,
+.bar-links a:focus-visible {
+  border-bottom-color: var(--accent);
+}
+
+.bar-play {
+  border: 2px solid var(--white);
+  padding: 4px 10px !important;
+}
+
+.bar-play:hover {
+  background: var(--accent);
+  color: var(--black);
+  border-color: var(--accent) !important;
+}
+
+/* ---------- 章節：整片色塊 ---------- */
+.chapter {
+  position: relative;
+  padding: clamp(56px, 7vw, 112px) var(--pad) clamp(72px, 9vw, 140px);
+  min-height: 92svh;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(28px, 3.4vw, 56px);
+}
+
+.chapter h2 {
+  font-size: var(--s-head);
+  max-width: 22ch;
+}
+
+/* 撕開的邊：上一章顏色被撕成鋸齒 */
+.tear {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 26px;
+  pointer-events: none;
+}
+
+.intro .tear {
+  background: var(--black);
+  clip-path: polygon(0 0, 100% 0, 100% 0, 96% 55%, 92% 12%, 88% 68%, 84% 20%, 79% 60%, 75% 8%, 71% 72%, 66% 26%, 62% 64%, 58% 10%, 53% 70%, 49% 18%, 45% 58%, 40% 6%, 36% 66%, 31% 22%, 27% 60%, 23% 10%, 19% 70%, 15% 24%, 11% 62%, 7% 14%, 4% 66%, 0 0);
+}
+
+.how .tear,
+.features .tear {
+  background: var(--fire);
+  clip-path: polygon(0 0, 100% 0, 100% 6%, 95% 62%, 91% 18%, 87% 70%, 82% 14%, 78% 58%, 73% 8%, 69% 66%, 64% 22%, 60% 62%, 55% 12%, 51% 72%, 46% 20%, 42% 64%, 37% 10%, 33% 56%, 28% 16%, 24% 70%, 19% 22%, 15% 60%, 11% 12%, 8% 68%, 4% 18%, 0 8%);
+}
+
+.screen .tear {
+  background: var(--thunder);
+  clip-path: polygon(0 0, 100% 0, 100% 8%, 96% 58%, 92% 16%, 88% 66%, 83% 12%, 79% 60%, 74% 10%, 70% 68%, 65% 20%, 61% 58%, 56% 10%, 52% 70%, 47% 18%, 43% 60%, 38% 8%, 34% 64%, 29% 14%, 25% 66%, 20% 18%, 16% 58%, 12% 10%, 8% 64%, 4% 14%, 0 6%);
+}
+
+.proof .tear {
+  background: var(--fire);
+  clip-path: polygon(0 0, 100% 0, 100% 4%, 95% 60%, 91% 14%, 86% 68%, 82% 10%, 77% 56%, 73% 12%, 68% 64%, 64% 18%, 59% 60%, 55% 8%, 50% 70%, 46% 16%, 41% 58%, 37% 12%, 32% 62%, 28% 10%, 23% 66%, 19% 20%, 14% 60%, 10% 8%, 7% 64%, 3% 14%, 0 4%);
+}
+
+.about .tear {
+  background: var(--gold);
+  clip-path: polygon(0 0, 100% 0, 100% 6%, 96% 60%, 92% 14%, 87% 64%, 83% 8%, 78% 58%, 74% 12%, 69% 66%, 65% 16%, 60% 60%, 56% 10%, 51% 68%, 47% 18%, 42% 62%, 38% 8%, 33% 60%, 29% 14%, 24% 64%, 20% 18%, 15% 58%, 11% 10%, 7% 62%, 3% 16%, 0 6%);
+}
+
+.cta .tear {
+  background: var(--cream);
+  clip-path: polygon(0 0, 100% 0, 100% 10%, 95% 62%, 91% 16%, 86% 66%, 82% 12%, 77% 58%, 73% 8%, 68% 64%, 64% 18%, 59% 60%, 55% 10%, 50% 70%, 46% 16%, 41% 58%, 37% 8%, 32% 62%, 28% 12%, 23% 66%, 19% 18%, 14% 60%, 10% 10%, 6% 64%, 3% 14%, 0 8%);
+}
+
+/* ---------- 按鈕：一種形狀 ---------- */
+.btn {
+  display: inline-block;
+  border: 2px solid var(--white);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--black);
+  font: inherit;
+  font-size: var(--s-body);
+  line-height: 1.4;
+  padding: 10px 22px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms linear, color 120ms linear;
+}
+
+.btn:hover,
+.btn:focus-visible {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--black);
+}
+
+.btn.ghost {
+  background: transparent;
+  color: currentColor;
+  border-color: currentColor;
+}
+
+.btn:active {
+  transform: translateY(2px);
+}
+
+/* ---------- 1 主視覺 ---------- */
+.hero {
+  min-height: calc(100svh - var(--bar-h));
+  justify-content: flex-end;
+  gap: clamp(24px, 3vw, 48px);
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 1.6vw, 28px);
+}
+
+.hero h1 {
+  font-size: var(--s-hero);
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  max-width: 26ch;
+  text-wrap: balance;
+}
+
+.hero .lead {
+  font-size: var(--s-lead);
+  line-height: 1.6;
+  max-width: 46ch;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.hero-shot {
+  margin: 0;
+  margin-left: calc(var(--pad) * -1);
+  margin-right: calc(var(--pad) * -1);
+  position: relative;
+}
+
+.hero-shot img {
+  width: 100%;
+  animation: drift 26s ease-in-out infinite alternate;
+}
+
+.hero-shot figcaption {
+  position: absolute;
+  left: var(--pad);
+  bottom: 12px;
+  font-size: var(--s-small);
+  background: var(--black);
+  padding: 2px 8px;
+}
+
+@keyframes drift {
+  from {
+    transform: scale(1.02) translateX(0);
+  }
+  to {
+    transform: scale(1.06) translateX(-1.5%);
+  }
+}
+
+/* ---------- 2 動機（羊皮紙） ---------- */
+.intro {
+  background: var(--paper);
+  color: var(--paper-ink);
+}
+
+.stairs {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.2vw, 18px);
+  border-left: 8px solid var(--paper-note);
+  padding-left: clamp(16px, 2vw, 28px);
+  margin-left: 0;
+}
+
+.stair-1,
+.stair-2,
+.stair-3 {
+  text-wrap: balance;
+}
+
+.stair-1 {
+  font-size: var(--s-head);
+  line-height: 1.35;
+}
+
+.stair-2 {
+  font-size: var(--s-lead);
+  line-height: 1.5;
+}
+
+.stair-3 {
+  font-size: var(--s-body);
+  line-height: 1.6;
+}
+
+.intro-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 56px);
+  align-items: end;
+}
+
+.intro-foot p:first-child {
+  font-size: var(--s-lead);
+  max-width: 40ch;
+}
+
+.small-note {
+  font-size: var(--s-small);
+  line-height: 1.6;
+  color: var(--paper-note);
+}
+
+/* ---------- 3 玩法（火紅） ---------- */
+.how {
+  background: var(--fire);
+  color: var(--white);
+}
+
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 48px);
+  border-top: 6px solid var(--white);
+  padding-top: clamp(16px, 2vw, 28px);
+}
+
+.steps li h3 {
+  font-size: var(--s-lead);
+  margin-bottom: 8px;
+}
+
+.steps li p {
+  max-width: 34ch;
+}
+
+.how-shot {
+  margin: 0;
+  margin-left: calc(var(--pad) * -1);
+  margin-right: calc(var(--pad) * -1);
+  margin-top: auto;
+}
+
+.how-shot img {
+  width: 100%;
+}
+
+.how-shot figcaption {
+  padding: 10px var(--pad) 0;
+  font-size: var(--s-small);
+}
+
+/* ---------- 4 特色（雷藍，扇形攤開） ---------- */
+.features {
+  background: var(--thunder);
+  color: var(--white);
+  overflow: hidden;
+}
+
+.fan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0;
+  padding-top: clamp(12px, 3vw, 40px);
+}
+
+.fan li {
+  flex: 0 1 250px;
+  background: var(--cream);
+  color: var(--cream-ink);
+  padding: clamp(16px, 1.6vw, 22px);
+  transform: rotate(var(--tilt));
+  margin-inline: -14px;
+  border: 4px solid var(--black);
+  transition: transform 160ms ease-out;
+}
+
+.fan li:nth-child(1),
+.fan li:nth-child(4) {
+  margin-top: 34px;
+}
+
+.fan li:nth-child(2),
+.fan li:nth-child(3) {
+  z-index: 2;
+}
+
+.fan li:hover {
+  transform: rotate(0deg) translateY(-8px);
+  z-index: 3;
+}
+
+.fan h3 {
+  font-size: var(--s-lead);
+  margin-bottom: 6px;
+}
+
+.fan p {
+  font-size: var(--s-body);
+  line-height: 1.6;
+}
+
+/* ---------- 5 畫面（黑） ---------- */
+.screen {
+  background: var(--black);
+  color: var(--white);
+}
+
+.screen .lead {
+  font-size: var(--s-lead);
+  max-width: 52ch;
+}
+
+.map-shot {
+  margin: 0;
+  margin-left: calc(var(--pad) * -1);
+  margin-right: calc(var(--pad) * -1);
+}
+
+.map-shot img {
+  width: 100%;
+  max-height: 74svh;
+  object-fit: cover;
+  object-position: 50% 42%;
+}
+
+.acts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2vw, 32px);
+}
+
+.acts figure {
+  margin: 0;
+}
+
+.acts img {
+  width: 100%;
+  border: 4px solid var(--white);
+}
+
+.acts figcaption {
+  margin-top: 8px;
+  font-size: var(--s-small);
+}
+
+/* ---------- 6 進度（勇氣金） ---------- */
+.proof {
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+
+.marks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 2.6vw, 40px) clamp(16px, 2vw, 32px);
+  border-top: 6px solid var(--gold-ink);
+  padding-top: clamp(16px, 2vw, 28px);
+}
+
+.marks li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.marks b {
+  font-size: var(--s-mark);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.marks span {
+  font-size: var(--s-body);
+  line-height: 1.5;
+}
+
+.proof-text {
+  font-size: var(--s-lead);
+  max-width: 54ch;
+}
+
+/* ---------- 7 團隊（米白雙欄） ---------- */
+.about {
+  background: var(--cream);
+  color: var(--cream-ink);
+}
+
+.about-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(24px, 4vw, 72px);
+}
+
+.about-cols h3 {
+  font-size: var(--s-lead);
+  margin-bottom: 10px;
+  border-bottom: 4px solid var(--fire);
+  display: inline-block;
+  padding-bottom: 2px;
+}
+
+.about-cols p {
+  max-width: 42ch;
+  margin-bottom: 14px;
+}
+
+/* ---------- 8 獎狀產生器 ---------- */
+.cta {
+  background: var(--black);
+  color: var(--white);
+}
+
+.cta .lead {
+  font-size: var(--s-lead);
+  max-width: 48ch;
+}
+
+.cert-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.65fr);
+  gap: clamp(20px, 3vw, 48px);
+  align-items: center;
+}
+
+#cert-canvas {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border: 4px solid var(--white);
+  background: var(--paper);
+}
+
+.cert-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cert-form label {
+  font-size: var(--s-body);
+}
+
+.cert-form input {
+  font: inherit;
+  font-size: var(--s-body);
+  color: var(--white);
+  background: var(--black);
+  border: 2px solid var(--white);
+  border-radius: 0;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+
+.cert-form input::placeholder {
+  color: #9a9a9a;
+}
+
+.cert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.cert-form .small-note {
+  color: #cfcfcf;
+}
+
+.cta-play {
+  margin-top: 8px;
+}
+
+/* ---------- 頁尾 ---------- */
+.foot {
+  background: var(--black);
+  color: var(--white);
+  padding: clamp(40px, 5vw, 72px) var(--pad);
+  border-top: 6px solid var(--white);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.foot-name {
+  font-size: var(--s-lead);
+  line-height: 1.5;
+  max-width: 30ch;
+}
+
+.foot-meta {
+  font-size: var(--s-small);
+}
+
+.foot-meta a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.foot-meta a:hover {
+  color: var(--accent);
+}
+
+/* ---------- 進場動畫 ---------- */
+.enter > * {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 420ms ease-out, transform 420ms ease-out;
+}
+
+.enter > *:nth-child(2) {
+  transition-delay: 70ms;
+}
+
+.enter > *:nth-child(3) {
+  transition-delay: 140ms;
+}
+
+.enter > *:nth-child(4) {
+  transition-delay: 210ms;
+}
+
+.enter.in > * {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .hero-shot img {
+    animation: none;
+  }
+
+  .enter > * {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ---------- 手機 ---------- */
+@media (max-width: 960px) {
+  :root {
+    --s-body: 16px;
+    --s-small: 13px;
+    --s-head: clamp(26px, 6vw, 36px);
+  }
+
+  .bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .bar-name {
+    max-width: 26ch;
+  }
+
+  .bar-links {
+    justify-content: flex-start;
+  }
+
+  .chapter {
+    min-height: 0;
+    padding-top: 48px;
+    padding-bottom: 64px;
+  }
+
+  .hero {
+    min-height: calc(100svh - 108px);
+    padding-bottom: 0;
+  }
+
+  .hero h1 {
+    max-width: none;
+  }
+
+  .intro-foot,
+  .steps,
+  .acts,
+  .marks,
+  .about-cols,
+  .cert-wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps {
+    gap: 18px;
+  }
+
+  .fan {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding-top: 0;
+  }
+
+  .fan li {
+    transform: none;
+    margin: 0;
+  }
+
+  .fan li:nth-child(1),
+  .fan li:nth-child(4) {
+    margin-top: 0;
+  }
+
+  .marks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .map-shot img {
+    max-height: none;
+    object-fit: fill;
+  }
+
+  .hero-shot figcaption {
+    position: static;
+    padding-top: 8px;
+    background: transparent;
+  }
+}
+
+/* ---------- 修正：撕邊顏色、扇形、空白處 ---------- */
+.how .tear {
+  background: var(--paper);
+}
+
+.features .tear {
+  background: var(--fire);
+}
+
+.screen .tear {
+  background: var(--thunder);
+}
+
+.bar-play {
+  line-height: 1.2;
+}
+
+.hero-shot {
+  height: clamp(220px, 38svh, 420px);
+  overflow: hidden;
+}
+
+.hero-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 82% 32%;
+}
+
+.intro-foot {
+  align-items: start;
+}
+
+.intro-cert {
+  margin: 0;
+  justify-self: end;
+  max-width: 420px;
+}
+
+.intro-cert img {
+  width: 100%;
+  border: 4px solid var(--paper-ink);
+}
+
+.intro-cert figcaption {
+  margin-top: 8px;
+  font-size: var(--s-small);
+  color: var(--paper-note);
+}
+
+.fan {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fan li {
+  flex: 1 1 220px;
+  max-width: 300px;
+  margin-inline: 0;
+}
+
+.fan-note {
+  max-width: 62ch;
+  margin-top: auto;
+  font-size: var(--s-lead);
+  line-height: 1.6;
+}
+
+.proof-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 56px);
+  font-size: var(--s-lead);
+  align-items: start;
+}
+
+.proof-next {
+  margin: 0;
+  padding: 0 0 0 1.2em;
+  font-size: var(--s-body);
+}
+
+.proof-next li {
+  margin-bottom: 6px;
+}
+
+.timeline {
+  list-style: none;
+  margin: auto 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(12px, 1.6vw, 24px);
+  border-top: 6px solid var(--cream-ink);
+  padding-top: clamp(14px, 1.8vw, 22px);
+}
+
+.timeline li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--s-body);
+  line-height: 1.5;
+}
+
+.timeline b {
+  font-weight: 400;
+  color: var(--fire);
+  font-size: var(--s-lead);
+}
+
+@media (max-width: 860px) {
+  .hero-shot {
+    height: 200px;
+  }
+
+  .intro-cert {
+    max-width: none;
+  }
+
+  .fan li {
+    max-width: none;
+  }
+
+  .proof-cols,
+  .timeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 平板：兩欄保留，避免整段擠在一側 */
+@media (min-width: 721px) and (max-width: 960px) {
+  .about-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .timeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOSSES, REQUIRED_SEALS_TO_CAST, SEALS, resolveSpell } from './data/grimoire';
 import { BattleEngine } from './engine/battleEngine';
 import { VoiceChantEngine } from './audio/voiceEngine';
+import { BootScreen } from './components/hud/BootScreen';
+import { MicCaption, VoiceCastBanner } from './components/hud/VoiceFeedback';
 import { isEmbedPermissionError, mediaBlockedByEmbed } from './ui/mediaAccess';
 import { spellSynth } from './audio/spellSynth';
 import { utSfx } from './audio/utSfx';
@@ -259,6 +261,9 @@ export default function App() {
     if (import.meta.env.DEV) {
       (window as unknown as { __hs?: unknown }).__hs = {
         engine,
+        get voice() {
+          return voiceEngineRef.current;
+        },
         setCast: (p: number) => {
           castProgressRef.current = p;
           setCastProgress(p);
@@ -295,6 +300,8 @@ export default function App() {
   }, []);
   // ---- 畫面流程：主畫面 / 選角 / 地圖探索 / 戰鬥 ----
   type Scene = 'title' | 'select' | 'overworld' | 'battle';
+  /** 開機（載入模型、手勢引擎、鏡頭與麥克風）完成後才進主畫面 */
+  const [booted, setBooted] = useState(false);
   const [scene, setScene] = useState<Scene>(() =>
     new URLSearchParams(window.location.search).get('room') ? 'battle' : 'title'
   );
@@ -1320,6 +1327,8 @@ export default function App() {
   };
   const showPhasePanel = battle.phase === 'ready' || battle.phase === 'stage_clear' || battle.phase === 'victory';
 
+  if (!booted) return <BootScreen onDone={() => setBooted(true)} />;
+
   return (
     <div
       ref={viewportRef}
@@ -1905,6 +1914,8 @@ export default function App() {
           />
         )}
 
+        {scene === 'battle' && <VoiceCastBanner battle={battle} />}
+
         {/* 底部置中：Undertale 戰鬥框 */}
         <div className="hud-bottom-center">
           <BattleBox
@@ -2068,6 +2079,8 @@ export default function App() {
 
         {scene === 'battle' && <GameOverScreen {...phaseProps} />}
       </div>
+
+      <MicCaption voice={voice} offset={scene === 'battle'} />
 
       {embedNotice && (
         <div className={`ut-box embed-banner${scene === 'battle' ? ' is-battle' : ''}`} role="status">

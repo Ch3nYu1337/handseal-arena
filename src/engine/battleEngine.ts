@@ -211,6 +211,7 @@ export class BattleEngine {
       ],
       playerDown: false,
       sealLock: null,
+      voiceCast: null,
       endless,
       endlessWave,
     };
@@ -282,6 +283,7 @@ export class BattleEngine {
 
   /** 上一次出招講的話（避免連續講同一句） */
   private lastVoice: string | null = null;
+  private voiceCastSeq = 0;
   private lastMoveKind: BossIntentKind | null = null;
 
   /** 依本幕招式表挑下一招（開場第一招固定是一般攻擊，方便玩家看懂節奏） */
@@ -421,6 +423,7 @@ export class BattleEngine {
       s.perfectParries, s.combatLog[0]?.id ?? 0, this.visual.bossIntroTriggerId, s.hpScale,
       s.bossWeakness, s.bossMaxHp, s.playerMaxHp, s.playerMaxMana, s.maxCombo, s.playerDown,
       s.sealLock ? `${s.sealLock.seal}${Math.ceil(s.sealLock.sec * 10)}` : '',
+      s.voiceCast ? s.voiceCast.seq : 0,
       s.endless ? `E${s.endlessWave}` : 'N',
     ].join('|');
   }
@@ -791,6 +794,16 @@ export class BattleEngine {
     const boss = BOSSES[this.state.bossIndex] || BOSSES[0];
     const voiceMult = Math.max(1.0, Math.min(1.75, rawVoiceMult));
     const isOverdrive = voiceMult >= 1.32;
+    // 大字提示：只要這一招有吃到聲音（音量倍率或口令）就跳出來
+    if (voiceMult > 1.02 || keyword) {
+      this.state.voiceCast = {
+        seq: ++this.voiceCastSeq,
+        mult: voiceMult,
+        zone: pitchZone,
+        keyword: keyword ?? null,
+        ultimate: isUltimateTrigger,
+      };
+    }
     const isHighPitch = pitchZone === 'high';
     const isLowPitch = pitchZone === 'low';
 
