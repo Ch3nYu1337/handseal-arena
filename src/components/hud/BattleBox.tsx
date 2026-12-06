@@ -142,7 +142,10 @@ function narrate(
         null,
       ];
     }
-    return [{ text: castActive ? '* 繼續往兩側划開！' : '* 雙手從中間往兩側划開，放招！', tone: 'good' }, null];
+    return [
+      { text: castActive ? '* 繼續往兩側划開！' : '* 划開雙手——或直接喊「發射」！', tone: 'good' },
+      null,
+    ];
   }
 
   if (!handActive) return [{ text: '* 先開啟鏡頭（或模擬鏡頭），用手勢結印。' }, null];

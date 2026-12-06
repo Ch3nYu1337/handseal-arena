@@ -137,7 +137,7 @@ export function PhasePanel({
               <span className={micActive ? 'ok' : ''}>麥克風 {micActive ? '✓' : '✗'}</span>
             </>
           )}
-          <span className="phase-tip">結滿 3 印 → 雙手往兩側划開 → 重擊時握拳</span>
+          <span className="phase-tip">結滿 3 印 → 雙手往兩側划開 → 重擊時握拳｜也可以直接說「火・水・雷」結印、說「發射」放招</span>
         </p>
         <UtMenu
           options={[

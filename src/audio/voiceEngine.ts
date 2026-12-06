@@ -4,6 +4,10 @@ import { CAST_VOICE_KEYWORDS, SEALS, SEAL_ORDER } from '../data/grimoire';
 export interface VoiceCallbacks {
   onShoutCast: (powerMultiplier: number, pitchZone: PitchZone, keyword: string | null) => void;
   onVoiceSealHint?: (seal: SealId, transcript: string) => void;
+  /** 用「說」的結印：聽到屬性口令（火、水、雷、盾） */
+  onVoiceSeal?: (seal: SealId, transcript: string) => void;
+  /** 用「說」的放招：聽到「發射」「去吧」「奧義」等指令 */
+  onVoiceCast?: (transcript: string) => void;
 }
 
 interface SpeechRecognitionLike {
@@ -39,6 +43,10 @@ export class VoiceChantEngine {
   private keywordAt = 0;
   private keywordResultIdx = -1;
   private consumedResultIdx = -1;
+  /** 語音結印／發射的節流：同一個字不要因為辨識重複而連發 */
+  private lastSealAt = 0;
+  private lastSealId: SealId | null = null;
+  private lastVoiceCastAt = 0;
   private peakRms = 0;
   private simImpulse = 0;
 
@@ -218,7 +226,38 @@ export class VoiceChantEngine {
         if (idx < 0) return;
         const transcript = (event.results[idx][0]?.transcript || '').trim();
         if (!transcript) return;
-        const lower = transcript.toLowerCase();
+        this.handleTranscript(transcript, idx);
+      };
+
+      rec.onerror = () => {
+        // Silent recovery on no-speech / aborted
+      };
+
+      rec.onend = () => {
+        // 重新開始辨識後結果編號會從 0 算起
+        this.consumedResultIdx = -1;
+        this.keywordResultIdx = -1;
+        if (this.running) {
+          try {
+            rec.start();
+          } catch {
+            // ignore restart race
+          }
+        }
+      };
+
+      rec.start();
+      this.recognition = rec;
+      this.telemetry = { ...this.telemetry, speechActive: true };
+    } catch {
+      this.telemetry = { ...this.telemetry, speechActive: false };
+    }
+  }
+
+
+  /** 一句辨識結果的處理（真的語音與測試／示範共用同一套判斷） */
+  private handleTranscript(transcript: string, idx: number) {
+    const lower = transcript.toLowerCase();
 
         // Check cast keywords first
         const castHit = CAST_VOICE_KEYWORDS.find((kw) => lower.includes(kw));
@@ -249,6 +288,23 @@ export class VoiceChantEngine {
         }
 
         const now = performance.now();
+
+        // 語音施法：一句話裡有「發射」就直接放招；否則聽到屬性口令就排一個印
+        const isCastWord = castHit && ['發射', '去吧', '大招', '奧義', '放招', '出擊', '開火', 'cast', 'burst', 'release', 'strike', 'boom', 'ult'].some((w) => lower.includes(w));
+        if (isCastWord) {
+          if (now - this.lastVoiceCastAt > 900) {
+            this.lastVoiceCastAt = now;
+            this.callbacks.onVoiceCast?.(transcript);
+          }
+        } else if (sealHit) {
+          const sameSealTooSoon = this.lastSealId === sealHit && now - this.lastSealAt < 1400;
+          if (!sameSealTooSoon && now - this.lastSealAt > 320) {
+            this.lastSealId = sealHit;
+            this.lastSealAt = now;
+            this.callbacks.onVoiceSeal?.(sealHit, transcript);
+          }
+        }
+
         if (sealHit && this.callbacks.onVoiceSealHint) {
           this.callbacks.onVoiceSealHint(sealHit, transcript);
         }
@@ -262,31 +318,11 @@ export class VoiceChantEngine {
             matched || transcript.slice(-6)
           );
         }
-      };
+  }
 
-      rec.onerror = () => {
-        // Silent recovery on no-speech / aborted
-      };
-
-      rec.onend = () => {
-        // 重新開始辨識後結果編號會從 0 算起
-        this.consumedResultIdx = -1;
-        this.keywordResultIdx = -1;
-        if (this.running) {
-          try {
-            rec.start();
-          } catch {
-            // ignore restart race
-          }
-        }
-      };
-
-      rec.start();
-      this.recognition = rec;
-      this.telemetry = { ...this.telemetry, speechActive: true };
-    } catch {
-      this.telemetry = { ...this.telemetry, speechActive: false };
-    }
+  /** 測試或示範用：直接把一句話丟進辨識流程 */
+  simulateSpeech(transcript: string) {
+    this.handleTranscript(transcript.trim(), -3);
   }
 
   private computePowerMultiplier(rms: number): number {

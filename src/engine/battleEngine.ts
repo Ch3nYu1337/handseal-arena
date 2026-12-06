@@ -659,6 +659,12 @@ export class BattleEngine {
     this.tryMatchSealBreak(seal, fromName);
   }
 
+  /** 給玩家一句短提示（例如語音說了「發射」但印還沒結滿） */
+  voiceHint(text: string) {
+    this.spawnFloat(0.5, 0.46, text, '#ffd84a', 1.0);
+    this.emit(true);
+  }
+
   clearSeals() {
     if (this.state.sealQueue.length === 0) return;
     this.state.sealQueue = [];

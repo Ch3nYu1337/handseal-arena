@@ -832,9 +832,30 @@ export default function App() {
         // Microphone strictly provides real-time Voice Overdrive (1.0x-1.75x), Pitch Crit/Break,
         // and chant keyword bonuses when you swipe apart — ambient noise or speaker audio NEVER auto-fires spells!
         onShoutCast: () => {
-          // Intentionally no auto-cast on ambient audio; spell release is strictly controlled by the hand-parting gesture.
+          // 聲音不會自己放招：要說「發射」，或用手把三印划開
         },
         onVoiceSealHint: undefined,
+        onVoiceSeal: (seal) => {
+          // 說出屬性口令＝結印（沒開鏡頭也能用）
+          engineRef.current?.queueSeal(seal);
+        },
+        onVoiceCast: () => {
+          const e = engineRef.current;
+          if (!e) return;
+          const snap = e.peekSnapshot();
+          if (snap.phase !== 'fighting' || snap.playerDown) return;
+          if (snap.sealQueue.length < REQUIRED_SEALS_TO_CAST) {
+            const left = REQUIRED_SEALS_TO_CAST - snap.sealQueue.length;
+            e.voiceHint(`還差 ${left} 個印`);
+            return;
+          }
+          const ve = voiceEngineRef.current;
+          const vt = ve?.getTelemetry();
+          const mult = vt && vt.active ? Math.max(1.0, vt.powerMultiplier) : 1.0;
+          const zone: PitchZone = vt && vt.active ? vt.pitchZone : 'mid';
+          const kw = (ve?.takeKeyword() ?? null) || '發射';
+          e.castQueuedSpell(mult, zone, kw, aimStateRef.current);
+        },
       },
       (t) => {
         // 聲浪資料每秒 60 次；畫面只是音量條，約 10 次 / 秒即可（施法時另外即時讀取）
