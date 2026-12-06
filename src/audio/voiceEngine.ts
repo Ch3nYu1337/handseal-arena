@@ -1,5 +1,6 @@
 import type { PitchZone, SealId, VoiceTelemetry } from '../types/game';
 import { CAST_VOICE_KEYWORDS, SEALS, SEAL_ORDER } from '../data/grimoire';
+import { keywordPinyin, loadPinyin, normalizeVoiceText, toPinyinStream } from '../data/voiceAliases';
 
 export interface VoiceCallbacks {
   onShoutCast: (powerMultiplier: number, pitchZone: PitchZone, keyword: string | null) => void;
@@ -43,10 +44,11 @@ export class VoiceChantEngine {
   private keywordAt = 0;
   private keywordResultIdx = -1;
   private consumedResultIdx = -1;
-  /** 語音結印／發射的節流：同一個字不要因為辨識重複而連發 */
+  /** 語音結印／發射的節流：同一段辨識結果不要重複排印 */
   private lastSealAt = 0;
-  private lastSealId: SealId | null = null;
+  private lastSealResultIdx = -1;
   private lastVoiceCastAt = 0;
+  private simIdx = -10;
   private peakRms = 0;
   private simImpulse = 0;
 
@@ -131,6 +133,8 @@ export class VoiceChantEngine {
 
   async start(): Promise<void> {
     if (this.running) return;
+    // 拼音比對（同音就算）跟著麥克風一起載入；失敗也沒關係，還有同音字表
+    void loadPinyin();
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       this.telemetry = { ...this.telemetry, active: false, error: '瀏覽器不支援麥克風擷取，已切換鍵盤詠唱模式。' };
       this.onTelemetry(this.telemetry);
@@ -237,6 +241,7 @@ export class VoiceChantEngine {
         // 重新開始辨識後結果編號會從 0 算起
         this.consumedResultIdx = -1;
         this.keywordResultIdx = -1;
+        this.lastSealResultIdx = -1;
         if (this.running) {
           try {
             rec.start();
@@ -256,22 +261,32 @@ export class VoiceChantEngine {
 
 
   /** 一句辨識結果的處理（真的語音與測試／示範共用同一套判斷） */
+  /** 比對一個詞：先比字，再比拼音（鹽＝炎、累＝雷、貨＝火……） */
+  private hitKeyword(lower: string, stream: string | null, keyword: string): boolean {
+    if (lower.includes(keyword)) return true;
+    if (!stream) return false;
+    const p = keywordPinyin(keyword);
+    return Boolean(p && stream.includes(p));
+  }
+
   private handleTranscript(transcript: string, idx: number) {
-    const lower = transcript.toLowerCase();
+    // 先做同音校正（炎→鹽、雷→累…），玩家唸對音就好
+    const lower = normalizeVoiceText(transcript).toLowerCase();
+    const stream = toPinyinStream(transcript);
 
         // Check cast keywords first
-        const castHit = CAST_VOICE_KEYWORDS.find((kw) => lower.includes(kw));
-        // Check elemental seal keywords
-        let sealHit: SealId | null = null;
-        let sealKw: string | null = null;
+        const castHit = CAST_VOICE_KEYWORDS.find((kw) => this.hitKeyword(lower, stream, kw));
+        // Check elemental seal keywords（一句話裡可以有好幾個：火水雷）
+        const sealMatches: Array<{ id: SealId; kw: string; at: number }> = [];
         for (const sId of SEAL_ORDER) {
-          const hit = SEALS[sId].voiceKeywords.find((kw) => lower.includes(kw));
-          if (hit) {
-            sealHit = sId;
-            sealKw = hit;
-            break;
-          }
+          const kw = SEALS[sId].voiceKeywords.find((k) => this.hitKeyword(lower, stream, k));
+          if (!kw) continue;
+          const at = lower.indexOf(kw) >= 0 ? lower.indexOf(kw) : 900 + SEAL_ORDER.indexOf(sId);
+          sealMatches.push({ id: sId, kw, at });
         }
+        sealMatches.sort((x, y) => x.at - y.at);
+        const sealHit: SealId | null = sealMatches[0]?.id ?? null;
+        const sealKw: string | null = sealMatches[0]?.kw ?? null;
 
         const matched = castHit || sealKw;
         this.telemetry = {
@@ -290,19 +305,22 @@ export class VoiceChantEngine {
         const now = performance.now();
 
         // 語音施法：一句話裡有「發射」就直接放招；否則聽到屬性口令就排一個印
-        const isCastWord = castHit && ['發射', '去吧', '大招', '奧義', '放招', '出擊', '開火', 'cast', 'burst', 'release', 'strike', 'boom', 'ult'].some((w) => lower.includes(w));
-        if (isCastWord) {
-          if (now - this.lastVoiceCastAt > 900) {
-            this.lastVoiceCastAt = now;
-            this.callbacks.onVoiceCast?.(transcript);
-          }
-        } else if (sealHit) {
-          const sameSealTooSoon = this.lastSealId === sealHit && now - this.lastSealAt < 1400;
-          if (!sameSealTooSoon && now - this.lastSealAt > 320) {
-            this.lastSealId = sealHit;
-            this.lastSealAt = now;
-            this.callbacks.onVoiceSeal?.(sealHit, transcript);
-          }
+        const isCastWord = Boolean(
+          castHit &&
+            ['發射', '去吧', '大招', '奧義', '放招', '出擊', '開火', 'cast', 'burst', 'release', 'strike', 'boom', 'ult'].some((w) =>
+              this.hitKeyword(lower, stream, w)
+            )
+        );
+        // 一句話講「火水雷」就依序排三個印；同一段辨識結果只算一次
+        if (sealMatches.length > 0 && idx !== this.lastSealResultIdx && now - this.lastSealAt > 250) {
+          this.lastSealResultIdx = idx;
+          this.lastSealAt = now;
+          for (const m of sealMatches.slice(0, 3)) this.callbacks.onVoiceSeal?.(m.id, transcript);
+        }
+        // 同一句裡連「發射」一起喊也可以：先排印，再放招
+        if (isCastWord && now - this.lastVoiceCastAt > 900) {
+          this.lastVoiceCastAt = now;
+          this.callbacks.onVoiceCast?.(transcript);
         }
 
         if (sealHit && this.callbacks.onVoiceSealHint) {
@@ -322,7 +340,7 @@ export class VoiceChantEngine {
 
   /** 測試或示範用：直接把一句話丟進辨識流程 */
   simulateSpeech(transcript: string) {
-    this.handleTranscript(transcript.trim(), -3);
+    this.handleTranscript(transcript.trim(), this.simIdx--);
   }
 
   private computePowerMultiplier(rms: number): number {

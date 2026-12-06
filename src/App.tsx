@@ -4,6 +4,7 @@ import { BattleEngine } from './engine/battleEngine';
 import { VoiceChantEngine } from './audio/voiceEngine';
 import { BootScreen } from './components/hud/BootScreen';
 import { MicCaption, VoiceCastBanner, VoiceKeyword } from './components/hud/VoiceFeedback';
+import { loadQuality, nextQuality, QUALITY_LABEL, saveQuality, type QualityPref } from './three/quality';
 import { isEmbedPermissionError, mediaBlockedByEmbed } from './ui/mediaAccess';
 import { spellSynth } from './audio/spellSynth';
 import { utSfx } from './audio/utSfx';
@@ -452,6 +453,7 @@ export default function App() {
   const simRef = useRef<HandSimulator | null>(null);
   if (!simRef.current) simRef.current = new HandSimulator();
   const simStabilityRef = useRef<SealStabilityState | null>(null);
+  const [quality, setQuality] = useState<QualityPref>(loadQuality);
   const [simUi, setSimUi] = useState<{
     pose: SimPoseId;
     handCount: 1 | 2;
@@ -1100,11 +1102,30 @@ export default function App() {
 
     setHand((prev) => ({ ...prev, loading: true, error: null }));
 
-    const openStream = () =>
-      navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
-        audio: false,
-      });
+    // 手機鏡頭：解析度與幀率先壓低，能自動對焦就開連續對焦
+    const openStream = async () => {
+      const stream = await navigator.mediaDevices
+        .getUserMedia({
+          video: {
+            facingMode: 'user',
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 24, max: 30 },
+          },
+          audio: false,
+        })
+        .catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
+      const track = stream.getVideoTracks()[0];
+      try {
+        const caps = track.getCapabilities?.() as { focusMode?: string[] } | undefined;
+        if (caps?.focusMode?.includes('continuous')) {
+          await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] });
+        }
+      } catch {
+        // 不支援就維持預設對焦
+      }
+      return stream;
+    };
 
     // 斷線自動重連：串流結束 / 畫面停住時重新取得鏡頭，期間保留子畫面並顯示「重新連線中」
     let reconnecting = false;
@@ -1169,6 +1190,10 @@ export default function App() {
 
       const stability = createStabilityState();
       let lastVideoTime = -1;
+      // 手勢辨識節流：手機先從 15fps 起跳，偵測不過來就再放慢
+      const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+      let detectEvery = coarsePointer ? 66 : 33;
+      let lastDetectAt = 0;
       let frames = 0;
       let fpsStamp = performance.now();
       let currentFps = 0;
@@ -1204,7 +1229,18 @@ export default function App() {
           }
 
           // 不在戰鬥畫面時不跑手勢辨識（最吃 CPU 的部分），鏡頭本身保持連線
-          if (sceneRef.current === 'battle' && landmarkerReady && v && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
+          if (
+            sceneRef.current === 'battle' &&
+            landmarkerReady &&
+            v &&
+            v.readyState >= 2 &&
+            v.currentTime !== lastVideoTime &&
+            now - lastDetectAt >= detectEvery
+          ) {
+            lastDetectAt = now;
+            // 偵測跟不上就放慢、跑順了就慢慢調回
+            if (currentFps > 0 && currentFps < 20) detectEvery = Math.min(100, detectEvery + 12);
+            else if (currentFps >= 28) detectEvery = Math.max(coarsePointer ? 50 : 30, detectEvery - 6);
             lastVideoTime = v.currentTime;
             frames++;
             if (now - fpsStamp >= 1000) {
@@ -1378,6 +1414,7 @@ export default function App() {
         cinematicShotRef={cineShotRef}
         active={scene === 'battle' && !prologueOpen}
         characterId={characterId}
+        quality={quality}
       />
 
       <ScreenFx battle={battle} />
@@ -1650,6 +1687,23 @@ export default function App() {
                 </span>
                 <span>介面縮放</span>
                 <em>{Math.round(uiScale * 100)}%</em>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="hud-menu-item"
+                onClick={() => {
+                  const next = nextQuality(quality);
+                  setQuality(next);
+                  saveQuality(next);
+                }}
+                title="自動會依實際 FPS 調整解析度；掉幀時優先降畫質，不影響操作"
+              >
+                <span className="ut-menu-heart" aria-hidden="true">
+                  <HeartIcon size={14} />
+                </span>
+                <span>畫質</span>
+                <em>{QUALITY_LABEL[quality]}</em>
               </button>
               <button type="button" role="menuitem" className="hud-menu-item" onClick={toggleReduceMotion}>
                 <span className="ut-menu-heart" aria-hidden="true">

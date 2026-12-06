@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { BOSSES, SEALS } from '../data/grimoire';
+import { qualityOffset, type QualityPref } from '../three/quality';
 import type { BattleEngine } from '../engine/battleEngine';
 import {
   buildBossRig3D,
@@ -54,6 +55,8 @@ interface Arena3DProps {
   active?: boolean;
   /** 玩家選擇的法師 */
   characterId?: CharacterId;
+  /** 畫質：自動依 FPS 調整內部解析度 */
+  quality?: QualityPref;
 }
 
 // Semicircle positions for up to 3 remote co-op teammates flanking the local player at (0, 0, 5.2)
@@ -225,6 +228,7 @@ export function Arena3D({
   cinematicShotRef,
   active = true,
   characterId = 'headspin',
+  quality = 'auto',
 }: Arena3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const hudCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -238,6 +242,9 @@ export function Arena3D({
   cineShotHolder.current = cinematicShotRef;
   const activeRef = useRef(active);
   activeRef.current = active;
+  /** 額外的像素放大倍率：畫質設定 + 自動調整 */
+  const psBoostRef = useRef(qualityOffset(quality));
+  psBoostRef.current = quality === 'auto' ? psBoostRef.current : qualityOffset(quality);
   const characterRef = useRef<CharacterId>(characterId);
   characterRef.current = characterId;
 
@@ -869,13 +876,18 @@ export function Arena3D({
     let prevUltBeamActive = false;
 
     let prevBossFlash = 0;
+    // 自動畫質：每 2 秒看一次實際 FPS，掉幀就降低內部解析度，順了再調回來
+    let perfWindowAt = performance.now();
+    let perfFrames = 0;
+    let slowStreak = 0;
+    let fastStreak = 0;
 
     // ---- Resize Observer ----
     const resize = () => {
       const rect = container.getBoundingClientRect();
       const w = Math.max(320, Math.floor(rect.width));
       const h = Math.max(240, Math.floor(rect.height));
-      const ps = pixelSizeFor(h);
+      const ps = Math.max(1, pixelSizeFor(h) + psBoostRef.current);
       renderer.setPixelRatio(1 / ps);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
@@ -2119,6 +2131,38 @@ export function Arena3D({
       // 10. 粒子模擬 + Bloom 後製渲染
       vfx.update(dt, camera);
       composer.render(dt);
+      bloomPass.enabled = Math.max(1, pixelSizeFor(container.clientHeight) + psBoostRef.current) <= 3;
+
+      // 自動畫質：FPS 太低就降解析度，穩定偏高再升回來
+      if (quality === 'auto' && activeRef.current) {
+        perfFrames += 1;
+        const nowPerf = performance.now();
+        const span = nowPerf - perfWindowAt;
+        if (span >= 2000) {
+          const fps = (perfFrames * 1000) / span;
+          perfFrames = 0;
+          perfWindowAt = nowPerf;
+          if (fps < 42) {
+            slowStreak += 1;
+            fastStreak = 0;
+          } else if (fps > 56) {
+            fastStreak += 1;
+            slowStreak = 0;
+          } else {
+            slowStreak = 0;
+            fastStreak = 0;
+          }
+          if (slowStreak >= 1 && psBoostRef.current < 2) {
+            psBoostRef.current += 1;
+            slowStreak = 0;
+            resize();
+          } else if (fastStreak >= 3 && psBoostRef.current > -1) {
+            psBoostRef.current -= 1;
+            fastStreak = 0;
+            resize();
+          }
+        }
+      }
 
       // ---- 2D 投影 HUD（Undertale 像素風）：頭頂意圖、對話泡泡、隊友名牌、破印珠、準星、傷害數字 ----
       const dpr = Math.min(2, window.devicePixelRatio || 1);

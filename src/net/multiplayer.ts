@@ -40,6 +40,12 @@ export class MultiplayerClient {
   private clientId: string | null = null;
   private callbacks: MultiplayerCallbacks;
   private connectingPromise: Promise<boolean> | null = null;
+  /** 斷線重連：記住最後的房間與名字，連回來就自動歸隊 */
+  private myName = '';
+  private lastRoomCode: string | null = null;
+  private reconnectTimer = 0;
+  private reconnectAttempt = 0;
+  private manualLeave = false;
 
   constructor(callbacks: MultiplayerCallbacks) {
     this.callbacks = callbacks;
@@ -57,7 +63,9 @@ export class MultiplayerClient {
     } else if (msg.type === 'room_joined' || msg.type === 'room_update') {
       if (msg.clientId) this.clientId = String(msg.clientId);
       this.callbacks.onStatus(true, this.clientId, null);
-      this.callbacks.onRoomUpdate((msg.room as RoomState) || null);
+      const room = (msg.room as RoomState) || null;
+      if (room?.code) this.lastRoomCode = room.code;
+      this.callbacks.onRoomUpdate(room);
     } else if (msg.type === 'room_left') {
       this.callbacks.onRoomUpdate(null);
     } else if (msg.type === 'boss_sync') {
@@ -134,6 +142,7 @@ export class MultiplayerClient {
             this.transport = 'none';
             this.callbacks.onStatus(false, null, null);
             this.callbacks.onRoomUpdate(null);
+            this.scheduleReconnect();
           }
           done(false);
         };
@@ -194,6 +203,31 @@ export class MultiplayerClient {
     });
   }
 
+  /** 斷線後自動重連（1s、2s、4s、8s…最多五次），連上就回到原本的房間 */
+  private scheduleReconnect() {
+    if (this.manualLeave || !this.lastRoomCode) return;
+    if (this.reconnectTimer) return;
+    if (this.reconnectAttempt >= 5) {
+      this.callbacks.onStatus(false, null, '多人連線中斷，請重新整理頁面再試。');
+      return;
+    }
+    const delay = Math.min(8000, 1000 * 2 ** this.reconnectAttempt);
+    this.reconnectAttempt += 1;
+    this.callbacks.onStatus(false, null, '連線中斷，重新連線中……');
+    this.reconnectTimer = window.setTimeout(async () => {
+      this.reconnectTimer = 0;
+      const ok = await this.ensureConnected();
+      if (!ok) {
+        this.scheduleReconnect();
+        return;
+      }
+      this.reconnectAttempt = 0;
+      if (this.lastRoomCode) {
+        this.send({ type: 'join_room', code: this.lastRoomCode, name: this.myName || '隊友' });
+      }
+    }, delay);
+  }
+
   async ensureConnected(): Promise<boolean> {
     if (this.transport === 'ws' && this.ws?.readyState === WebSocket.OPEN && this.clientId) return true;
     if (this.transport === 'sse' && this.sse?.readyState === EventSource.OPEN && this.clientId) return true;
@@ -234,18 +268,27 @@ export class MultiplayerClient {
   }
 
   async createRoom(name: string, bossIndex: number) {
+    this.manualLeave = false;
+    this.myName = name;
     const ok = await this.ensureConnected();
     if (!ok) return;
     this.send({ type: 'create_room', name, bossIndex });
   }
 
   async joinRoom(code: string, name: string) {
+    this.manualLeave = false;
+    this.myName = name;
+    this.lastRoomCode = code.trim().toUpperCase();
     const ok = await this.ensureConnected();
     if (!ok) return;
-    this.send({ type: 'join_room', code: code.trim().toUpperCase(), name });
+    this.send({ type: 'join_room', code: this.lastRoomCode, name });
   }
 
   leaveRoom() {
+    this.manualLeave = true;
+    this.lastRoomCode = null;
+    window.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = 0;
     this.send({ type: 'leave_room' });
   }
 
