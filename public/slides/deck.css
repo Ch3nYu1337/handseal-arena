@@ -930,3 +930,70 @@ a {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- 用 AI 做（深青綠） ---------- */
+.ai {
+  background: #0f3d3a;
+  color: #f2f7f5;
+}
+
+.ai .tear {
+  background: var(--thunder);
+  clip-path: polygon(0 0, 100% 0, 100% 8%, 96% 58%, 92% 16%, 88% 66%, 83% 12%, 79% 60%, 74% 10%, 70% 68%, 65% 20%, 61% 58%, 56% 10%, 52% 70%, 47% 18%, 43% 60%, 38% 8%, 34% 64%, 29% 14%, 25% 66%, 20% 18%, 16% 58%, 12% 10%, 8% 64%, 4% 14%, 0 6%);
+}
+
+.ai .lead {
+  font-size: var(--s-lead);
+  max-width: 56ch;
+}
+
+.tools {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 2.4vw, 36px);
+  border-top: 6px solid #f2f7f5;
+  padding-top: clamp(16px, 2vw, 28px);
+}
+
+.tools h3 {
+  font-size: var(--s-lead);
+  margin-bottom: 6px;
+}
+
+.tools p {
+  max-width: 30ch;
+  color: #d8e6e2;
+}
+
+.ai-notes {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: clamp(16px, 2.4vw, 40px);
+  align-items: end;
+}
+
+.ai-notes p:first-child {
+  font-size: var(--s-lead);
+  max-width: 44ch;
+}
+
+.ai .small-note {
+  color: #b9d2cc;
+}
+
+@media (min-width: 721px) and (max-width: 960px) {
+  .tools {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .tools,
+  .ai-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
