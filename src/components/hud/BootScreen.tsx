@@ -70,7 +70,7 @@ export function BootScreen({ onDone }: BootProps) {
         },
       },
       {
-        label: '檢查鏡頭與麥克風',
+        label: '檢查鏡頭與麥克風（瀏覽器可能會詢問權限）',
         weight: 6,
         run: async () => {
           if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -81,23 +81,31 @@ export function BootScreen({ onDone }: BootProps) {
             setNote('預覽框不能用鏡頭和麥克風。要用真的鏡頭，請開平台上的「獨立網址（可用麥克風／相機）」；現在可以先用模擬鏡頭玩。');
             return;
           }
-          try {
-            // 分開要：只有麥克風或只有鏡頭也照樣能玩
-            const [video, audio] = await Promise.allSettled([
-              navigator.mediaDevices.getUserMedia({ video: true }),
-              navigator.mediaDevices.getUserMedia({ audio: true }),
+          // 詢問權限時不要卡住開機：沒回答就先進去，遊戲裡再開
+          const ask = (constraints: MediaStreamConstraints) =>
+            Promise.race([
+              navigator.mediaDevices.getUserMedia(constraints),
+              new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('ask-timeout')), 6000)),
             ]);
-            for (const r of [video, audio]) if (r.status === 'fulfilled') r.value.getTracks().forEach((t) => t.stop());
-            if (video.status === 'rejected' && audio.status === 'rejected') throw video.reason;
-            const missing = [video.status === 'rejected' ? '鏡頭' : '', audio.status === 'rejected' ? '麥克風' : ''].filter(Boolean);
-            if (missing.length) setNote(`沒有取得${missing.join('與')}權限，進遊戲後可以在右上角重新開啟。`);
-          } catch (err) {
+          const [video, audio] = await Promise.allSettled([ask({ video: true }), ask({ audio: true })]);
+          for (const r of [video, audio]) if (r.status === 'fulfilled') r.value.getTracks().forEach((t) => t.stop());
+          const timedOut =
+            (video.status === 'rejected' && video.reason?.message === 'ask-timeout') ||
+            (audio.status === 'rejected' && audio.reason?.message === 'ask-timeout');
+          if (timedOut) {
+            setNote('還沒回答鏡頭／麥克風權限，先讓你進遊戲；要用的時候在右上角開啟就可以了。');
+            return;
+          }
+          if (video.status === 'rejected' && audio.status === 'rejected') {
             setNote(
-              isEmbedPermissionError(err)
+              isEmbedPermissionError(video.reason)
                 ? '預覽框不能用鏡頭和麥克風，請開平台上的「獨立網址」。'
                 : '沒有取得鏡頭／麥克風權限。進遊戲後可以在右上角重新開啟，或用「模擬鏡頭」玩。'
             );
+            return;
           }
+          const missing = [video.status === 'rejected' ? '鏡頭' : '', audio.status === 'rejected' ? '麥克風' : ''].filter(Boolean);
+          if (missing.length) setNote(`沒有取得${missing.join('與')}權限，進遊戲後可以在右上角重新開啟。`);
         },
       },
     ];
@@ -113,7 +121,7 @@ export function BootScreen({ onDone }: BootProps) {
           // 任何一步卡住（網路慢、檔案 404）都不能把開機鎖死
           await Promise.race([
             step.run(),
-            new Promise((_, reject) => window.setTimeout(() => reject(new Error('timeout')), step.weight >= 20 ? 20000 : 12000)),
+            new Promise((_, reject) => window.setTimeout(() => reject(new Error('timeout')), step.weight >= 20 ? 20000 : step.label.includes('鏡頭') ? 9000 : 12000)),
           ]);
         } catch (err) {
           if (step.label.includes('手勢')) {
