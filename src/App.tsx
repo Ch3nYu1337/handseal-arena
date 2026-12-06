@@ -872,7 +872,7 @@ export default function App() {
           const vt = ve?.getTelemetry();
           const mult = vt && vt.active ? Math.max(1.0, vt.powerMultiplier) : 1.0;
           const zone: PitchZone = vt && vt.active ? vt.pitchZone : 'mid';
-          const kw = vt && vt.active ? vt.lastMatchedKeyword : null;
+          const kw = vt && vt.active ? (ve?.takeKeyword() ?? null) : null;
           engineRef.current.castQueuedSpell(mult, zone, kw, aimStateRef.current);
         }
       }

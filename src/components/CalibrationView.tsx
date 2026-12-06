@@ -193,8 +193,8 @@ export function CalibrationView({
 
         <div className="range-row">
           <div>
-            <div style={{ fontWeight: 500 }}>聲浪施法觸發門檻（Shout Threshold）</div>
-            <div className="small muted">現場環境吵雜時可調高門檻，避免背景人聲誤發法術</div>
+            <div style={{ fontWeight: 500 }}>聲浪加成門檻</div>
+            <div className="small muted">放招時聲音要超過這個音量才開始有傷害加成（聲音不會自己放招）；環境吵雜時調高，避免背景噪音也被算進去</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <input

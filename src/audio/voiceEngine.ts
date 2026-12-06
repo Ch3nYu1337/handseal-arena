@@ -34,6 +34,11 @@ export class VoiceChantEngine {
 
   private shoutThreshold = 0.12;
   private lastShoutMs = 0;
+  /** 最近一次喊出的口令（只在幾秒內、且只給一次放招加成） */
+  private recentKeyword: string | null = null;
+  private keywordAt = 0;
+  private keywordResultIdx = -1;
+  private consumedResultIdx = -1;
   private peakRms = 0;
   private simImpulse = 0;
 
@@ -95,7 +100,23 @@ export class VoiceChantEngine {
         Math.sin(i * 0.55) * this.simImpulse * Math.sin((i / 39) * Math.PI)
       ),
     };
+    this.recentKeyword = '詠唱';
+    this.keywordAt = performance.now();
+    this.keywordResultIdx = -2;
     this.onTelemetry(this.telemetry);
+  }
+
+  /**
+   * 放招時取用口令加成：只有最近幾秒內喊過口令才算，而且用過一次就清掉，
+   * 不會因為很久以前喊過一次就每一招都有加成。
+   */
+  takeKeyword(windowMs = 3000): string | null {
+    const kw = this.recentKeyword;
+    const fresh = kw !== null && performance.now() - this.keywordAt <= windowMs;
+    this.recentKeyword = null;
+    if (!fresh) return null;
+    if (this.keywordResultIdx >= 0) this.consumedResultIdx = this.keywordResultIdx;
+    return kw;
   }
 
   async start(): Promise<void> {
@@ -141,6 +162,7 @@ export class VoiceChantEngine {
 
   stop() {
     this.running = false;
+    this.recentKeyword = null;
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = 0;
@@ -216,6 +238,12 @@ export class VoiceChantEngine {
           lastTranscript: transcript.slice(-24),
           lastMatchedKeyword: matched || this.telemetry.lastMatchedKeyword,
         };
+        // 同一句話（同一個辨識結果）被拿去加成過，就不再重複給
+        if (matched && idx !== this.consumedResultIdx) {
+          this.recentKeyword = matched;
+          this.keywordAt = performance.now();
+          this.keywordResultIdx = idx;
+        }
 
         const now = performance.now();
         if (sealHit && this.callbacks.onVoiceSealHint) {
@@ -238,6 +266,9 @@ export class VoiceChantEngine {
       };
 
       rec.onend = () => {
+        // 重新開始辨識後結果編號會從 0 算起
+        this.consumedResultIdx = -1;
+        this.keywordResultIdx = -1;
         if (this.running) {
           try {
             rec.start();
