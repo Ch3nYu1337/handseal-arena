@@ -898,3 +898,35 @@ a {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 實機影片：兩段並排，保持 16:9 */
+.demo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 2vw, 24px);
+}
+
+.demo figure {
+  margin: 0;
+}
+
+.demo video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 4px solid var(--white);
+  background: #000;
+  image-rendering: auto;
+}
+
+.demo figcaption {
+  margin-top: 8px;
+  font-size: var(--s-small);
+  line-height: 1.6;
+}
+
+@media (max-width: 960px) {
+  .demo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

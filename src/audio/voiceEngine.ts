@@ -26,6 +26,7 @@ interface SpeechRecognitionLike {
   continuous: boolean;
   interimResults: boolean;
   maxAlternatives?: number;
+  onstart: (() => void) | null;
   onresult: ((ev: { results: ArrayLike<SpeechResult> }) => void) | null;
   onerror: ((ev: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -66,6 +67,9 @@ export class VoiceChantEngine {
   private speechLang: 'zh-TW' | 'zh-CN' = 'zh-TW';
   private speechRetryUsed = false;
   private speechRetryTimer = 0;
+  private speechRestartTimer = 0;
+  private speechKeepAlive = 0;
+  private lastSpeechResultAt = 0;
   private peakRms = 0;
   private simImpulse = 0;
 
@@ -177,6 +181,26 @@ export class VoiceChantEngine {
       this.running = true;
 
       this.startSpeechRecognition();
+      window.clearInterval(this.speechKeepAlive);
+      this.lastSpeechResultAt = performance.now();
+      this.speechKeepAlive = window.setInterval(() => {
+        if (!this.running) return;
+        if (!this.recognition) {
+          this.startSpeechRecognition();
+          return;
+        }
+        // 連續 20 秒完全沒有辨識結果：多半是連線卡住，重建一個
+        if (this.telemetry.speechActive && performance.now() - this.lastSpeechResultAt > 20000) {
+          this.lastSpeechResultAt = performance.now();
+          try {
+            this.recognition.stop();
+          } catch {
+            // ignore
+          }
+          this.recognition = null;
+          this.startSpeechRecognition();
+        }
+      }, 4000);
       this.telemetry = { ...this.telemetry, active: true, error: null };
       this.onTelemetry(this.telemetry);
       this.loop();
@@ -197,6 +221,9 @@ export class VoiceChantEngine {
     this.speechRetryUsed = false;
     this.speechLang = 'zh-TW';
     window.clearTimeout(this.speechRetryTimer);
+    window.clearTimeout(this.speechRestartTimer);
+    window.clearInterval(this.speechKeepAlive);
+    this.speechKeepAlive = 0;
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = 0;
@@ -247,6 +274,13 @@ export class VoiceChantEngine {
       // 多要幾個辨識候選：第一個聽錯，第二、三個常常是對的
       rec.maxAlternatives = 3;
 
+      rec.onstart = () => {
+        // 每次重新開始辨識，結果編號都從 0 算起
+        this.lastResultCount = 0;
+        this.telemetry = { ...this.telemetry, speechActive: true, error: null };
+        this.onTelemetry(this.telemetry);
+      };
+
       rec.onresult = (event) => {
         if (this.lastResultCount > event.results.length) this.lastResultCount = 0;
         for (let i = this.lastResultCount; i < event.results.length; i++) {
@@ -259,6 +293,7 @@ export class VoiceChantEngine {
           if (hit) break;
         }
         this.lastResultCount = event.results.length;
+        this.lastSpeechResultAt = performance.now();
       };
 
       rec.onerror = (ev) => {
@@ -317,13 +352,18 @@ export class VoiceChantEngine {
         this.keywordResultIdx = -1;
         this.lastSealResultIdx = -1;
         this.lastResultCount = 0;
-        if (this.running) {
+        if (!this.running || this.recognition !== rec) return;
+        // 立刻重啟常常會撞到還沒收乾淨的舊連線（InvalidStateError），等一下再開
+        window.clearTimeout(this.speechRestartTimer);
+        this.speechRestartTimer = window.setTimeout(() => {
+          if (!this.running || this.recognition !== rec) return;
           try {
             rec.start();
           } catch {
-            // ignore restart race
+            // 還是開不起來就交給 keepalive 重建一個
+            this.recognition = null;
           }
-        }
+        }, 350);
       };
 
       rec.start();

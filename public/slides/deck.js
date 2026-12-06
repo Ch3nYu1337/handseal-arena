@@ -62,6 +62,17 @@
     }
   });
 
+  // ---- 遊玩連結：依目前位置算出遊戲網址（sandbox / preview 換網址也跟著換） ----
+  (function fixPlayLinks() {
+    var path = window.location.pathname;
+    // /public/slides/index.html（平台預覽）或 /slides/index.html（部署後）都要指回站台根目錄
+    var root = path.replace(/\/?(?:public\/)?slides\/(?:index\.html)?$/, '/');
+    var game = root + 'index.html';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-play]'), function (a) {
+      a.setAttribute('href', game);
+    });
+  })();
+
   // ---- 獎狀產生器 ----
   var canvas = document.getElementById('cert-canvas');
   var form = document.getElementById('cert-form');

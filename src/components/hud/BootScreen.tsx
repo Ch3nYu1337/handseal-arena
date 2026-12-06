@@ -110,9 +110,17 @@ export function BootScreen({ onDone }: BootProps) {
         if (!alive) return;
         setLabel(step.label);
         try {
-          await step.run();
-        } catch {
-          // 單一步驟失敗不擋開機：遊戲會在需要時再試一次
+          // 任何一步卡住（網路慢、檔案 404）都不能把開機鎖死
+          await Promise.race([
+            step.run(),
+            new Promise((_, reject) => window.setTimeout(() => reject(new Error('timeout')), step.weight >= 20 ? 20000 : 12000)),
+          ]);
+        } catch (err) {
+          if (step.label.includes('手勢')) {
+            setNote('手勢引擎載入較慢或失敗；進遊戲後可以先用「模擬鏡頭」或語音施法。');
+          } else if (err instanceof Error && err.message === 'timeout') {
+            setNote((prev) => prev ?? '有資源載入較慢，先讓你進遊戲；需要時會再載入一次。');
+          }
         }
         doneWeight += step.weight;
         if (alive) setProgress(Math.round((doneWeight / total) * 100));
