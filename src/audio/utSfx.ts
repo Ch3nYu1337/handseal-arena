@@ -96,9 +96,19 @@ class UndertaleSfx {
     if (!this.unlockBound && typeof window !== 'undefined') {
       this.unlockBound = true;
       const unlock = () => {
-        void this.ensureCtx()?.resume();
-        window.removeEventListener('pointerdown', unlock, true);
-        window.removeEventListener('keydown', unlock, true);
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        const cleanupIfRunning = () => {
+          if (ctx.state === 'running') {
+            window.removeEventListener('pointerdown', unlock, true);
+            window.removeEventListener('keydown', unlock, true);
+          }
+        };
+        if (ctx.state === 'running') {
+          cleanupIfRunning();
+          return;
+        }
+        void ctx.resume().then(cleanupIfRunning).catch(() => {});
       };
       window.addEventListener('pointerdown', unlock, true);
       window.addEventListener('keydown', unlock, true);

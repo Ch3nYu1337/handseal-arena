@@ -1,5 +1,6 @@
 import { BOSS_MOVES, pickBossMove } from '../data/bossMoves';
-import { BOSSES, REQUIRED_SEALS_TO_CAST, SEALS, SPELL_RECIPES, resolveSpell } from '../data/grimoire';
+import { BOSSES, REQUIRED_SEALS_TO_CAST, SEALS, SPELL_RECIPES, TRUE_ULTIMATE_RECIPE, resolveSpell } from '../data/grimoire';
+import type { SolderBuffTier } from '../data/progression';
 import { spellSynth } from '../audio/spellSynth';
 import { BOSS_VOICE, pickVoice } from '../data/bossVoice';
 import type {
@@ -85,6 +86,15 @@ export class BattleEngine {
   private lastEmitMs = 0;
   private remoteControlled = false;
   private hooks: BattleEngineHooks = {};
+  private solderBuff: SolderBuffTier = 'none';
+  private drillBuff = false;
+  private trueUltUnlocked = false;
+
+  setProgressionBuffs(opts: { solderBuff: SolderBuffTier; drillBuff: boolean; trueUltUnlocked: boolean }) {
+    this.solderBuff = opts.solderBuff;
+    this.drillBuff = opts.drillBuff;
+    this.trueUltUnlocked = opts.trueUltUnlocked;
+  }
 
   constructor(onChange: (snap: BattleSnapshot) => void) {
     this.onChange = onChange;
@@ -143,11 +153,20 @@ export class BattleEngine {
   private createInitialState(
     bossIndex: number,
     phase: BattleSnapshot['phase'],
-    hpScale = 1.0
+    hpScale = 1.0,
+    endless = false,
+    endlessWave = 1
   ): BattleSnapshot {
     const boss = BOSSES[bossIndex] || BOSSES[0];
     const scaledHp = Math.round(boss.maxHp * hpScale);
+    const maxHp = this.solderBuff === 'overclocked' ? 220 : 200;
+    const startShield = this.solderBuff === 'overclocked' ? 50 : this.solderBuff === 'calibrated' ? 25 : 0;
     this.intentCounter = 0;
+    const buffNotes: string[] = [];
+    if (this.solderBuff === 'overclocked') buffNotes.push('過載電容(+25%傷/+50盾/+20HP)');
+    else if (this.solderBuff === 'calibrated') buffNotes.push('精密焊點(+15%傷/+25盾)');
+    if (this.drillBuff) buffNotes.push('導師特訓(-15%耗魔/+25%蓄能)');
+    if (this.trueUltUnlocked) buffNotes.push('真・全獎復權奧義已覺醒');
     return {
       phase,
       bossIndex,
@@ -162,9 +181,9 @@ export class BattleEngine {
       bossDodges: 0,
       hpScale,
       intent: this.rollNextIntent(bossIndex, 0),
-      playerHp: 200,
-      playerMaxHp: 200,
-      playerShield: 0,
+      playerHp: maxHp,
+      playerMaxHp: maxHp,
+      playerShield: startShield,
       playerMana: 90,
       playerMaxMana: 100,
       playerReflect: false,
@@ -186,12 +205,14 @@ export class BattleEngine {
           id: this.nextId++,
           timeStr: '00:00',
           tag: 'SYSTEM',
-          text: `${boss.chapterZh} — ${boss.nameZh}（HP ${scaledHp.toLocaleString()}）降臨！弱點：${SEALS[boss.weakness].nameZh}。`,
+          text: `${endless ? `[無盡第 ${endlessWave} 波] ` : ''}${boss.chapterZh} — ${boss.nameZh}（HP ${scaledHp.toLocaleString()}）降臨！弱點：${SEALS[boss.weakness].nameZh}。${buffNotes.length ? ` 生效增益：${buffNotes.join('、')}` : ''}`,
           highlight: 'hue',
         },
       ],
       playerDown: false,
       sealLock: null,
+      endless,
+      endlessWave,
     };
   }
 
@@ -400,6 +421,7 @@ export class BattleEngine {
       s.perfectParries, s.combatLog[0]?.id ?? 0, this.visual.bossIntroTriggerId, s.hpScale,
       s.bossWeakness, s.bossMaxHp, s.playerMaxHp, s.playerMaxMana, s.maxCombo, s.playerDown,
       s.sealLock ? `${s.sealLock.seal}${Math.ceil(s.sealLock.sec * 10)}` : '',
+      s.endless ? `E${s.endlessWave}` : 'N',
     ].join('|');
   }
 
@@ -455,9 +477,76 @@ export class BattleEngine {
     this.emit(true);
   }
 
+  /** 準備無盡挑戰模式（Boss Rush）：停在準備畫面等待開啟鏡頭/模擬鏡頭 */
+  prepareEndlessBattle() {
+    this.state = this.createInitialState(0, 'ready', 1.15, true, 1);
+    spellSynth.preloadBossLines((BOSS_MOVES[0] ?? []).flatMap((m) => m.voice ?? []));
+    this.pendingHits = [];
+    this.lastMoveKind = null;
+    this.state.bossIntroTriggerId = this.visual.bossIntroTriggerId;
+    this.visual.projectiles = [];
+    this.visual.particles = [];
+    this.visual.floats = [];
+    this.visual.shake = 0;
+    this.visual.ultBeam = 0;
+    this.visual.bossIntroSec = 0;
+    this.visual.bossAttackAnimSec = 0;
+    spellSynth.stopAwardCelebration();
+    this.emit(true);
+  }
+
+  /** 開始或延續無盡挑戰模式（波次遞增、強化倍率遞增、玩家 HP 不重置！） */
+  startEndlessWave(wave = 1) {
+    const bossIndex = (wave - 1) % BOSSES.length;
+    const hpScale = Number((1.15 + (wave - 1) * 0.18).toFixed(2));
+    const carryOver = wave > 1 && this.state.endless;
+    const prevHp = carryOver ? Math.max(1, this.state.playerHp) : 0;
+    const prevShield = carryOver ? this.state.playerShield : 0;
+    const prevUlt = carryOver ? this.state.ultGauge : 25;
+    const prevScore = carryOver ? this.state.score : 0;
+    const prevCombo = carryOver ? this.state.combo : 0;
+    const prevMaxCombo = carryOver ? this.state.maxCombo : 0;
+    const prevDamage = carryOver ? this.state.totalDamage : 0;
+    const prevParries = carryOver ? this.state.perfectParries : 0;
+    const prevOverdrives = carryOver ? this.state.voiceOverdrives : 0;
+    const prevSpells = carryOver ? this.state.spellsCast : 0;
+
+    this.state = this.createInitialState(bossIndex, 'fighting', hpScale, true, wave);
+    spellSynth.preloadBossLines((BOSS_MOVES[bossIndex] ?? []).flatMap((m) => m.voice ?? []));
+    this.pendingHits = [];
+    this.lastMoveKind = null;
+
+    if (carryOver) {
+      // 血量不重置，延續上一波殘餘血量與護盾／奧義條／連段分數
+      this.state.playerHp = Math.min(this.state.playerMaxHp, prevHp);
+      this.state.playerShield = Math.min(180, prevShield);
+      this.state.ultGauge = prevUlt;
+      this.state.score = prevScore;
+      this.state.combo = prevCombo;
+      this.state.maxCombo = prevMaxCombo;
+      this.state.totalDamage = prevDamage;
+      this.state.perfectParries = prevParries;
+      this.state.voiceOverdrives = prevOverdrives;
+      this.state.spellsCast = prevSpells;
+    }
+
+    this.visual.projectiles = [];
+    this.visual.particles = [];
+    this.visual.floats = [];
+    this.visual.shake = 0;
+    this.visual.ultBeam = 0;
+    this.visual.bossIntroSec = this.visual.bossIntroDuration;
+    this.visual.bossIntroTriggerId += 1;
+    this.state.bossIntroTriggerId = this.visual.bossIntroTriggerId;
+    this.visual.bossAttackAnimSec = 0;
+
+    spellSynth.playAwardCelebration('intro');
+    this.emit(true);
+  }
+
   /** 擺好某位首領、停在「準備」畫面（從地圖遭遇進來、或回到主畫面時重置） */
   prepareBattle(bossIndex = 0, hpScale = this.state.hpScale || 1.0) {
-    this.state = this.createInitialState(bossIndex, 'ready', hpScale);
+    this.state = this.createInitialState(bossIndex, 'ready', hpScale, false, 1);
     spellSynth.preloadBossLines((BOSS_MOVES[bossIndex] ?? []).flatMap((m) => m.voice ?? []));
     this.pendingHits = [];
     this.lastMoveKind = null;
@@ -484,6 +573,10 @@ export class BattleEngine {
   }
 
   nextStage() {
+    if (this.state.endless) {
+      this.startEndlessWave(this.state.endlessWave + 1);
+      return;
+    }
     const next = this.state.bossIndex + 1;
     if (next < BOSSES.length) {
       this.startBattle(next, this.state.hpScale);
@@ -563,6 +656,12 @@ export class BattleEngine {
     this.tryMatchSealBreak(seal, fromName);
   }
 
+  clearSeals() {
+    if (this.state.sealQueue.length === 0) return;
+    this.state.sealQueue = [];
+    this.emit(true);
+  }
+
   queueSeal(seal: SealId) {
     if (this.state.playerDown) return;
     if (this.state.sealLock && this.state.sealLock.seal === seal) {
@@ -571,7 +670,8 @@ export class BattleEngine {
       return;
     }
     if (this.state.phase === 'ready' && !this.remoteControlled) {
-      this.startBattle(this.state.bossIndex, this.state.hpScale);
+      if (this.state.endless) this.startEndlessWave(this.state.endlessWave || 1);
+      else this.startBattle(this.state.bossIndex, this.state.hpScale);
     }
     if (this.state.phase !== 'fighting') return;
 
@@ -602,7 +702,8 @@ export class BattleEngine {
   ): boolean {
     if (this.state.playerDown) return false;
     if (this.state.phase === 'ready' && !this.remoteControlled) {
-      this.startBattle(this.state.bossIndex, this.state.hpScale);
+      if (this.state.endless) this.startEndlessWave(this.state.endlessWave || 1);
+      else this.startBattle(this.state.bossIndex, this.state.hpScale);
     }
     if (this.state.phase !== 'fighting') return false;
     if (this.state.sealQueue.length < REQUIRED_SEALS_TO_CAST) {
@@ -624,20 +725,32 @@ export class BattleEngine {
       this.state.ultGauge = 0;
       this.state.sealQueue = [];
       this.visual.ultBeam = 1.0;
-      this.executeRecipe(SPELL_RECIPES[0], Math.max(1.45, voiceMult), pitchZone, keyword || '結印奧義', true, aim);
+      const ultRecipe = this.trueUltUnlocked ? TRUE_ULTIMATE_RECIPE : SPELL_RECIPES[0];
+      this.executeRecipe(
+        ultRecipe,
+        Math.max(1.45, voiceMult),
+        pitchZone,
+        keyword || (this.trueUltUnlocked ? '真・全獎復權' : '結印奧義'),
+        true,
+        aim
+      );
       return true;
     }
 
-    const recipe = resolveSpell(this.state.sealQueue);
+    let recipe = resolveSpell(this.state.sealQueue);
     if (!recipe) return false;
+    if (this.trueUltUnlocked && recipe.kind === 'ultimate') {
+      recipe = TRUE_ULTIMATE_RECIPE;
+    }
 
-    if (this.state.playerMana < recipe.manaCost) {
-      this.spawnFloat(0.24, 0.36, '魔力不足!', '#c4242a', 1.05, `需要 ${recipe.manaCost} MP`);
+    const effectiveManaCost = this.drillBuff ? Math.max(4, Math.round(recipe.manaCost * 0.85)) : recipe.manaCost;
+    if (this.state.playerMana < effectiveManaCost) {
+      this.spawnFloat(0.24, 0.36, '魔力不足!', '#c4242a', 1.05, `需要 ${effectiveManaCost} MP`);
       this.emit(true);
       return false;
     }
 
-    this.state.playerMana = Math.max(0, this.state.playerMana - recipe.manaCost);
+    this.state.playerMana = Math.max(0, this.state.playerMana - effectiveManaCost);
     this.state.sealQueue = [];
     this.executeRecipe(recipe, voiceMult, pitchZone, keyword, false, aim);
     return true;
@@ -692,6 +805,12 @@ export class BattleEngine {
 
     let dmg = isMiss ? 0 : recipe.basePower * voiceMult;
     const tags: string[] = [];
+
+    if (!isMiss && dmg > 0 && this.solderBuff !== 'none') {
+      const mult = this.solderBuff === 'overclocked' ? 1.25 : 1.15;
+      dmg *= mult;
+      tags.push(this.solderBuff === 'overclocked' ? '過載電容 +25%' : '精密焊點 +15%');
+    }
 
     if (isCoreLock) {
       dmg *= 1.35;
@@ -805,7 +924,8 @@ export class BattleEngine {
     }
 
     if (!isUltimateTrigger) {
-      const ultGain = 10 + recipe.seals.length * 5 + (isOverdrive ? 6 : 0);
+      const baseUltGain = 10 + recipe.seals.length * 5 + (isOverdrive ? 6 : 0);
+      const ultGain = this.drillBuff ? Math.round(baseUltGain * 1.25) : baseUltGain;
       this.state.ultGauge = Math.min(100, this.state.ultGauge + ultGain);
     }
 
@@ -1058,12 +1178,24 @@ export class BattleEngine {
 
   private handleBossDefeated() {
     const boss = BOSSES[this.state.bossIndex] || BOSSES[0];
-    this.state.score += 1000 * (this.state.bossIndex + 1);
+    const waveMult = this.state.endless ? this.state.endlessWave : this.state.bossIndex + 1;
+    this.state.score += 1000 * waveMult;
     this.visual.shake = 0.85;
     this.visual.bossIntroSec = 0;
     this.visual.bossAttackAnimSec = 0;
     spellSynth.stopAwardCelebration();
     // 過關 / 全破音效由 useBattleSfx 依階段變化播放
+
+    if (this.state.endless) {
+      this.state.phase = 'stage_clear';
+      this.addLog(
+        'SYSTEM',
+        `無盡第 ${this.state.endlessWave} 波突破！擊敗 ${boss.nameZh}，剩餘 HP ${Math.round(this.state.playerHp)}/${this.state.playerMaxHp}（血量將延續至下一波）。`,
+        'positive'
+      );
+      spellSynth.speak(`第${this.state.endlessWave}波突破`);
+      return;
+    }
 
     if (this.state.bossIndex < BOSSES.length - 1) {
       this.state.phase = 'stage_clear';

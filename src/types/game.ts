@@ -228,6 +228,10 @@ export interface BattleSnapshot {
   playerDown: boolean;
   /** 首領「封印」：這個印記暫時不能用 */
   sealLock: { seal: SealId; sec: number } | null;
+  /** 無盡挑戰模式（Boss Rush：血量不重置連續挑戰強化首領） */
+  endless: boolean;
+  /** 無盡模式目前波數（1 起算） */
+  endlessWave: number;
 }
 
 export interface RoomPlayer {

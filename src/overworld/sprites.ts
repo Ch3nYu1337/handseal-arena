@@ -339,6 +339,8 @@ const LOOKS: Record<NpcPreset, NpcLook> = {
   girl: { skin: '#f3cba8', hair: '#1d1a22', hairStyle: 'long', top: '#f2f2f2', topAccent: '#2a3560', bottom: '#2a3560', skirt: true, shoes: '#1a1a24' },
   boy: { skin: '#e8b894', hair: '#1d1a22', hairStyle: 'short', top: '#f2f2f2', topAccent: '#2a3560', bottom: '#2a3560', shoes: '#1a1a24' },
   glasses: { skin: '#eebf9a', hair: '#4a3020', hairStyle: 'short', top: '#2f6fbf', topAccent: '#f2f2f2', bottom: '#1f3f7f', shoes: '#f2f2f2', glasses: true },
+  junior: { skin: '#ebbc98', hair: '#1e1b24', hairStyle: 'short', top: '#2b5f8f', topAccent: '#ffd84a', bottom: '#243044', shoes: '#1a1a24', glasses: true },
+  instructor: { skin: '#e6b48e', hair: '#2e2624', hairStyle: 'short', top: '#dde4ec', topAccent: '#2b4a6f', bottom: '#2f3846', shoes: '#1a1a22', glasses: true },
 };
 
 /** 輪廓：把非透明像素周圍補上描邊 */

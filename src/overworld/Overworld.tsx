@@ -2,6 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { utSfx } from '../audio/utSfx';
 import { BOSSES } from '../data/grimoire';
 import { getCharacter, type CharacterId } from '../data/characters';
+import {
+  CAMPUS_CLUES,
+  getActiveBuffBadges,
+  type ClueId,
+  type GameProgression,
+  type SolderBuffTier,
+} from '../data/progression';
+import { ClueNotebook } from '../components/ClueNotebook';
+import { SealDrillModal } from '../components/SealDrillModal';
+import { SolderingMinigame } from '../components/SolderingMinigame';
 import { downloadCertificate, renderCertificate } from '../ui/certificate';
 import { HeartIcon } from '../ui/pixelArt';
 import {
@@ -30,6 +40,9 @@ interface OverworldProps {
   playerName: string;
   /** 進入地圖時的位置與進度 */
   initial: AdventureState;
+  /** 全域進度（校園線索 / 焊接與特訓戰鬥增益） */
+  progression: GameProgression;
+  onUpdateProgression: (updater: (prev: GameProgression) => GameProgression) => void;
   /** 進入地圖時先顯示的訊息（例如打倒首領後） */
   notice?: DialogLine[];
   reduceMotion: boolean;
@@ -38,7 +51,14 @@ interface OverworldProps {
   onExit: (state: AdventureState) => void;
 }
 
-type After = { kind: 'boss'; bossIndex: number } | { kind: 'save' } | { kind: 'certificate' } | null;
+type After =
+  | { kind: 'boss'; bossIndex: number }
+  | { kind: 'save' }
+  | { kind: 'certificate' }
+  | { kind: 'solder' }
+  | { kind: 'drill' }
+  | { kind: 'clue'; clueId: ClueId }
+  | null;
 
 interface DialogState {
   lines: DialogLine[];
@@ -71,18 +91,35 @@ const isCancel = (k: string) => k === 'x' || k === 'X' || k === 'Shift';
  * Undertale 式地圖探索：方向鍵 / WASD 移動、按住 X 或 Shift 跑步、Z 調查與對話、Esc 選單。
  * 走到首領面前會觸發遭遇 → 「!」→ 黑屏紅心 → 進入戰鬥。
  */
-export function Overworld({ characterId, playerName, initial, notice, reduceMotion, onEncounter, onSave, onExit }: OverworldProps) {
+export function Overworld({
+  characterId,
+  playerName,
+  initial,
+  progression,
+  onUpdateProgression,
+  notice,
+  reduceMotion,
+  onEncounter,
+  onSave,
+  onExit,
+}: OverworldProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [dialog, setDialog] = useState<DialogState | null>(notice && notice.length ? { lines: notice, after: null } : null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [solderOpen, setSolderOpen] = useState(false);
+  const [drillOpen, setDrillOpen] = useState(false);
+  const [notebookOpen, setNotebookOpen] = useState(false);
   const [area, setArea] = useState<{ name: string; key: number } | null>(null);
   const [encounter, setEncounter] = useState<{ bossIndex: number; stage: 'alert' | 'flash' } | null>(null);
   const [cert, setCert] = useState<string | null>(null);
   const [dialogTop, setDialogTop] = useState(false);
 
-  const progress: Progress = useMemo(() => ({ cleared: initial.cleared, character: characterId }), [initial.cleared, characterId]);
+  const progress: Progress = useMemo(
+    () => ({ cleared: initial.cleared, character: characterId, clues: progression.clues }),
+    [initial.cleared, characterId, progression.clues]
+  );
   const objects = useMemo(() => buildObjects(progress), [progress]);
   const blocked = useMemo(() => new Set(extraBlocked(progress).map(([x, y]) => `${x},${y}`)), [progress]);
 
@@ -93,7 +130,7 @@ export function Overworld({ characterId, playerName, initial, notice, reduceMoti
   const disarmed = useRef(new Set<string>());
   const sheets = useRef<{ mages: Map<CharacterId, SpriteSheet>; bosses: Map<number, BossSprites> }>({ mages: new Map(), bosses: new Map() });
   const uiBlocked = useRef(false);
-  uiBlocked.current = Boolean(dialog || menuOpen || encounter || cert);
+  uiBlocked.current = Boolean(dialog || menuOpen || encounter || cert || solderOpen || drillOpen || notebookOpen);
 
   const snapshotState = useCallback(
     (): AdventureState => ({ x: player.current.x, y: player.current.y, dir: player.current.dir, cleared: [...initial.cleared] }),
@@ -156,6 +193,16 @@ export function Overworld({ characterId, playerName, initial, notice, reduceMoti
       case 'certificate':
         setDialog({ lines: it.lines, after: { kind: 'certificate' } });
         break;
+      case 'solder':
+        setDialog({ lines: it.lines, after: { kind: 'solder' } });
+        break;
+      case 'drill':
+        setDialog({ lines: it.lines, after: { kind: 'drill' } });
+        break;
+      case 'clue':
+        utSfx.play('heal', { volume: 0.7 });
+        setDialog({ lines: it.lines, after: { kind: 'clue', clueId: it.clueId } });
+        break;
     }
   }, []);
 
@@ -176,7 +223,9 @@ export function Overworld({ characterId, playerName, initial, notice, reduceMoti
       runInteraction(target.interact());
       return;
     }
-    const it = examineTile(tileAt(Math.floor(px / TILE), Math.floor(py / TILE)), progress);
+    const ex = Math.floor(px / TILE);
+    const ey = Math.floor(py / TILE);
+    const it = examineTile(tileAt(ex, ey), progress, ex, ey);
     if (it) runInteraction(it);
   }, [objects, progress, runInteraction]);
 
@@ -225,9 +274,46 @@ export function Overworld({ characterId, playerName, initial, notice, reduceMoti
       if (after.kind === 'certificate') {
         setDialog(null);
         void renderCertificate({ playerName }).then((c) => setCert(c.toDataURL()));
+        return;
+      }
+      if (after.kind === 'solder') {
+        setDialog(null);
+        if (choice === 'yes') {
+          keys.current.clear();
+          setSolderOpen(true);
+        }
+        return;
+      }
+      if (after.kind === 'drill') {
+        setDialog(null);
+        if (choice === 'yes') {
+          keys.current.clear();
+          setDrillOpen(true);
+        }
+        return;
+      }
+      if (after.kind === 'clue') {
+        const hadAlready = progression.clues.includes(after.clueId);
+        const nextCount = hadAlready ? progression.clues.length : progression.clues.length + 1;
+        onUpdateProgression((prev) => ({
+          ...prev,
+          clues: prev.clues.includes(after.clueId) ? prev.clues : [...prev.clues, after.clueId],
+        }));
+        if (!hadAlready && nextCount >= CAMPUS_CLUES.length) {
+          utSfx.play('heal', { volume: 0.85 });
+          setDialog({
+            lines: [
+              { text: '* ★ 四份校園真相線索已全部收集完成（4/4）！' },
+              { text: '* 隱藏終極奧義【真・內湖神威・全獎復權】已覺醒，第三幕真結局路線也已解鎖！' },
+            ],
+            after: null,
+          });
+        } else {
+          setDialog(null);
+        }
       }
     },
-    [dialog, startEncounter, snapshotState, onSave, playerName]
+    [dialog, startEncounter, snapshotState, onSave, playerName, progression.clues, onUpdateProgression]
   );
 
   // ---- 鍵盤 ----
@@ -427,6 +513,26 @@ export function Overworld({ characterId, playerName, initial, notice, reduceMoti
             } else if (spr.type === 'save') {
               const c = star[Math.floor(now / 400) % 2];
               g.drawImage(c, Math.round(o.x - 7 - camX), Math.round(o.y - 16 - camY + (Math.floor(now / 500) % 2)));
+            } else if (spr.type === 'clue') {
+              const bob = Math.floor(now / 380) % 2;
+              const cx = Math.round(o.x - 5 - camX);
+              const cy = Math.round(o.y - 13 - camY + bob);
+              // 閃亮金色線索文件
+              g.fillStyle = '#000';
+              g.fillRect(cx - 1, cy - 1, 12, 13);
+              g.fillStyle = '#ffd84a';
+              g.fillRect(cx, cy, 10, 11);
+              g.fillStyle = '#fff9d6';
+              g.fillRect(cx + 1, cy + 1, 8, 9);
+              g.fillStyle = '#d94826';
+              g.fillRect(cx + 2, cy + 3, 6, 1);
+              g.fillRect(cx + 2, cy + 6, 5, 1);
+              g.fillRect(cx + 2, cy + 8, 4, 1);
+              if (Math.floor(now / 260) % 2 === 0) {
+                g.fillStyle = '#fff';
+                g.fillRect(cx + 9, cy - 3, 2, 2);
+                g.fillRect(cx - 2, cy + 1, 1, 1);
+              }
             } else {
               const bs = sheets.current.bosses.get(spr.bossIndex);
               drawBossAura(g, spr.bossIndex, spr.pose, o.x - camX, o.y - camY, now, 'back');
@@ -501,6 +607,37 @@ export function Overworld({ characterId, playerName, initial, notice, reduceMoti
 
   const charName = getCharacter(characterId).nameZh;
   const clearedCount = initial.cleared.filter(Boolean).length;
+  const buffBadges = getActiveBuffBadges(progression);
+  const dialogChoice: [string, string] | null =
+    dialog?.after?.kind === 'boss'
+      ? ['結印迎戰', '先不要']
+      : dialog?.after?.kind === 'solder'
+        ? ['開始焊接校準', '先看看就好']
+        : dialog?.after?.kind === 'drill'
+          ? ['開始 30 秒特訓', '待會再練']
+          : null;
+
+  const handleSolderComplete = useCallback(
+    ({ tier }: { tier: SolderBuffTier }) => {
+      if (tier === 'none') return;
+      onUpdateProgression((prev) => {
+        const rank: Record<SolderBuffTier, number> = { none: 0, calibrated: 1, overclocked: 2 };
+        return rank[tier] > rank[prev.solderBuff] ? { ...prev, solderBuff: tier } : prev;
+      });
+    },
+    [onUpdateProgression]
+  );
+
+  const handleDrillFinish = useCallback(
+    ({ score, earnedBuff }: { score: number; earnedBuff: boolean }) => {
+      onUpdateProgression((prev) => ({
+        ...prev,
+        drillBestScore: Math.max(prev.drillBestScore, score),
+        drillBuff: prev.drillBuff || earnedBuff,
+      }));
+    },
+    [onUpdateProgression]
+  );
 
   return (
     <div ref={hostRef} className="ow" data-reduce-motion={reduceMotion ? 'true' : undefined}>
@@ -514,6 +651,33 @@ export function Overworld({ characterId, playerName, initial, notice, reduceMoti
         </div>
       )}
 
+      {/* 右上角：線索收集進度 + 實習工廠／特訓增益條 */}
+      {ready && (
+        <div className="ow-status-bar">
+          <button
+            type="button"
+            className={`ow-status-chip is-clickable${progression.clues.length >= CAMPUS_CLUES.length ? ' is-gold' : ''}`}
+            onClick={() => {
+              keys.current.clear();
+              setNotebookOpen(true);
+            }}
+            title="檢視校園真相調查筆記"
+          >
+            ★ 線索 {progression.clues.length}/{CAMPUS_CLUES.length}
+          </button>
+          {buffBadges.map((b) => (
+            <span
+              key={b.id}
+              className="ow-status-chip"
+              style={{ borderColor: b.accent, color: b.accent }}
+              title={b.detail}
+            >
+              {b.label}
+            </span>
+          ))}
+        </div>
+      )}
+
       <p className="ow-hint">方向鍵 移動・Z 調查・按住 X 跑步・Esc 選單</p>
 
       {dialog && (
@@ -521,7 +685,7 @@ export function Overworld({ characterId, playerName, initial, notice, reduceMoti
           key={dialog.lines.map((l) => l.text).join('|')}
           lines={dialog.lines}
           top={dialogTop}
-          choice={dialog.after?.kind === 'boss' ? ['結印迎戰', '先不要'] : null}
+          choice={dialogChoice}
           reduceMotion={reduceMotion}
           onDone={finishDialog}
         />
@@ -530,14 +694,38 @@ export function Overworld({ characterId, playerName, initial, notice, reduceMoti
       {menuOpen && (
         <OwMenu
           title={charName}
-          lines={[`* 進度 ${clearedCount}/${BOSSES.length} 幕`, `* 目前位置：${area?.name ?? ''}`]}
-          options={['繼續', '返回主畫面']}
+          lines={[
+            `* 進度 ${clearedCount}/${BOSSES.length} 幕`,
+            `* 校園線索 ${progression.clues.length}/${CAMPUS_CLUES.length}`,
+            `* 目前位置：${area?.name ?? ''}`,
+          ]}
+          options={['繼續', '校園調查筆記', '返回主畫面']}
           onPick={(i) => {
             setMenuOpen(false);
-            if (i === 1) onExit(snapshotState());
+            if (i === 1) setNotebookOpen(true);
+            else if (i === 2) onExit(snapshotState());
           }}
         />
       )}
+
+      {solderOpen && (
+        <SolderingMinigame
+          currentTier={progression.solderBuff}
+          onComplete={handleSolderComplete}
+          onClose={() => setSolderOpen(false)}
+        />
+      )}
+
+      {drillOpen && (
+        <SealDrillModal
+          bestScore={progression.drillBestScore}
+          alreadyHasBuff={progression.drillBuff}
+          onFinish={handleDrillFinish}
+          onClose={() => setDrillOpen(false)}
+        />
+      )}
+
+      {notebookOpen && <ClueNotebook progression={progression} onClose={() => setNotebookOpen(false)} />}
 
       {cert && (
         <div className="ow-cert" role="dialog" aria-label="勇氣獎獎狀">
@@ -698,7 +886,13 @@ function OwDialog({
     const id = window.setInterval(
       () => {
         i += 1;
-        setShown(i);
+        setShown((prev) => {
+          if (prev >= line.text.length) {
+            window.clearInterval(id);
+            return prev;
+          }
+          return Math.max(prev, i);
+        });
         const ch = line.text[i - 1];
         if (ch && !SILENT.test(ch)) utSfx.blip(voice);
         if (i >= line.text.length) window.clearInterval(id);

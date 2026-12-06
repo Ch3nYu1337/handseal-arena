@@ -21,7 +21,7 @@ export const PROLOGUE: ProloguePanel[] = [
   {
     scene: 'school',
     lines: [
-      { text: '每年六月，雲林的這所學校，都會舉行畢業典禮。' },
+      { text: '每年六月，臺北市的內湖高工，都會舉行畢業典禮。' },
       { text: '禮堂裡，一張張獎狀，記錄著三年來的努力。' },
     ],
   },

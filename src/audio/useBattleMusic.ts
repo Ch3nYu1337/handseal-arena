@@ -1,6 +1,36 @@
 import { useEffect } from 'react';
-import { BATTLE_SONGS, battleMusic } from './chiptune';
+import { BATTLE_SONGS, OVERWORLD_SONG, TITLE_SONG, battleMusic, sceneMusic } from './chiptune';
 import type { BattleSnapshot } from '../types/game';
+
+/**
+ * 主選單與冒險地圖配樂：在主選單／選角畫面播放主題曲，進入校園探索時切換為冒險配樂，
+ * 進入戰鬥或重看序章時淡出停止。
+ */
+export function useSceneMusic(
+  scene: 'title' | 'select' | 'overworld' | 'battle',
+  opts: { active: boolean; enabled: boolean }
+) {
+  const song =
+    !opts.active || !opts.enabled
+      ? null
+      : scene === 'overworld'
+        ? OVERWORLD_SONG
+        : scene === 'title' || scene === 'select'
+          ? TITLE_SONG
+          : null;
+
+  useEffect(() => {
+    if (!song) {
+      if (sceneMusic.playing) sceneMusic.stop(scene === 'battle' ? 0.55 : 0.7);
+      return;
+    }
+    if (!sceneMusic.playing || sceneMusic.songName !== song.name) {
+      sceneMusic.play(song, 1.1);
+    }
+  }, [song, scene]);
+
+  useEffect(() => () => sceneMusic.stop(0.3), []);
+}
 
 /**
  * 戰鬥配樂：開戰時依幕播放（首領進場喊話時先壓低），狂暴時加快、觀戰時悶住，

@@ -37,10 +37,11 @@ export function CharacterPreview({ characterId, className, pixelScale = 3 }: Cha
     if (!host) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' });
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'low-power' });
     } catch {
       return;
     }
+    renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -49,9 +50,9 @@ export function CharacterPreview({ characterId, className, pixelScale = 3 }: Cha
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x000000);
+    scene.background = null;
     const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
-    camera.position.set(0, 1.25, 5.6);
+    camera.position.set(0, 1.25, 6.2);
     camera.lookAt(0, 0.95, 0);
 
     scene.add(new THREE.HemisphereLight(0xc9d8ff, 0x2a1a10, 1.4));
@@ -76,9 +77,12 @@ export function CharacterPreview({ characterId, className, pixelScale = 3 }: Cha
     scene.add(ring);
 
     const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
+    const renderPass = new RenderPass(scene, camera);
+    renderPass.clearAlpha = 0;
+    composer.addPass(renderPass);
     composer.addPass(new OutputPass());
     const retro = new ShaderPass(RetroShader);
+    retro.clear = true;
     composer.addPass(retro);
 
     let shown: Shown | null = null;
@@ -97,8 +101,13 @@ export function CharacterPreview({ characterId, className, pixelScale = 3 }: Cha
           });
           model.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(model);
-          const h = box.max.y - box.min.y;
-          model.scale.setScalar(1.9 / (h > 0.2 ? h : 1.74));
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const s = 1.9 / (size.y > 0.2 ? size.y : 1.74);
+          model.scale.setScalar(s);
+          model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
           const root = new THREE.Group();
           root.add(model);
           const mixer = new THREE.AnimationMixer(model);

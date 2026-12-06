@@ -80,6 +80,7 @@ function groundOf(ch: string, tx: number, ty: number): string {
     case 't':
     case 'L':
     case 'e':
+    case 'S':
     case 'u':
       return '-';
     case 'g':
@@ -90,7 +91,7 @@ function groundOf(ch: string, tx: number, ty: number): string {
     case 'w':
       return '.';
     case 'd':
-      return ty <= 14 ? 'door-hall' : 'door-side';
+      return ty <= 14 ? 'door-hall' : tx === 39 || (tx >= 40 && ty <= 20) ? 'door-workshop' : 'door-side';
     case '.':
       return ty >= 29 ? 'walk' : '.';
     default:
@@ -157,7 +158,15 @@ function paintGroundTile(g: Ctx, kind: string, tx: number, ty: number) {
       break;
     }
     case '-': {
-      if (tx >= 30) {
+      if (tx >= 40) {
+        const esd = ty <= 18;
+        rect(g, x, y, T, T, esd ? '#8ca0a6' : '#96a0aa');
+        const joint = esd ? '#73878e' : '#7b858f';
+        rect(g, x, y, T, 1, joint);
+        rect(g, x, y, 1, T, joint);
+        rect(g, x, y + 8, T, 1, joint);
+        rect(g, x + 8, y, 1, T, joint);
+      } else if (tx >= 30) {
         rect(g, x, y, T, T, C.classFloor);
         for (let r = 0; r < 4; r++) rect(g, x, y + r * 4, T, 1, '#9a6e42');
       } else {
@@ -194,6 +203,13 @@ function paintGroundTile(g: Ctx, kind: string, tx: number, ty: number) {
       rect(g, x, y, T, 1, C.wallTop);
       rect(g, x, y + T - 1, T, 1, C.wallTop);
       for (let r = 0; r < 4; r++) rect(g, x + 2, y + 2 + r * 3, 12, 1, C.paveJoint);
+      break;
+    }
+    case 'door-workshop': {
+      rect(g, x, y, T, T, '#96a0aa');
+      rect(g, x, y, T, 1, '#58626e');
+      rect(g, x, y + T - 1, T, 1, '#58626e');
+      rect(g, x + 2, y + 7, 12, 2, '#d4a62a');
       break;
     }
     case 'H': {
@@ -249,6 +265,8 @@ function paintWallFace(g: Ctx, tx: number, ty: number) {
   }
   const interiorReview = ty === 14 && tx >= 1 && tx <= 8;
   const interiorClass = ty === 14 && tx >= 31 && tx <= 38;
+  const interiorContestant = ty === 14 && tx >= 40 && tx <= 54;
+  const interiorWorkshop = ty === 20 && tx >= 40 && tx <= 54;
   if (interiorReview) {
     rect(g, x, y, T, T, '#cfc6b8');
     rect(g, x, y + T - 3, T, 3, '#7a6a58');
@@ -272,6 +290,39 @@ function paintWallFace(g: Ctx, tx: number, ty: number) {
       rect(g, x, y + 12, T, 1, '#8a6a48');
       if (hash(tx, ty, 3) < 0.7) line(g, x + 2, y + 5 + Math.floor(hash(tx, ty, 4) * 3), x + 12, y + 6, '#e8efe8');
       if (tx === 35) rect(g, x + 4, y + 8, 6, 1, '#e8efe8');
+    }
+    return;
+  }
+  if (interiorContestant) {
+    rect(g, x, y, T, T, '#d4dde4');
+    rect(g, x, y + T - 3, T, 3, '#526273');
+    if (tx >= 45 && tx <= 49) {
+      // 選手室白板 / 電路圖與題目進度表
+      rect(g, x, y + 2, T, 10, '#f4f6f8');
+      rect(g, x, y + 12, T, 1, '#526273');
+      if (tx === 46) {
+        rect(g, x + 2, y + 4, 11, 1, '#2b5f8f');
+        rect(g, x + 3, y + 7, 8, 1, '#2e8b57');
+      } else if (tx === 48) {
+        rect(g, x + 2, y + 5, 10, 1, '#c8312a');
+        rect(g, x + 4, y + 8, 9, 1, '#2b5f8f');
+      }
+    } else if (tx === 41 || tx === 53) {
+      // 安全規範海報
+      rect(g, x + 3, y + 3, 10, 8, '#2b3a67');
+      rect(g, x + 4, y + 4, 8, 6, '#ffe11a');
+      rect(g, x + 6, y + 6, 4, 2, '#c8312a');
+    }
+    return;
+  }
+  if (interiorWorkshop) {
+    rect(g, x, y, T, T, '#cfd8e0');
+    rect(g, x, y + T - 3, T, 3, '#526273');
+    // 選手室觀察窗
+    if ((tx >= 42 && tx <= 44) || (tx >= 50 && tx <= 52)) {
+      rect(g, x, y + 2, T, 10, '#3a4654');
+      rect(g, x + 1, y + 3, T - 2, 8, C.glass);
+      rect(g, x + 2, y + 4, 4, 2, C.glassLight);
     }
     return;
   }
@@ -338,6 +389,18 @@ export function paintGround(): HTMLCanvasElement {
   rect(g, bx - 30, 2 * TILE + 3, 60, 1, C.gold);
   rect(g, bx - 30, 2 * TILE + 15, 60, 1, C.gold);
   pixelText(g, '畢業典禮', bx, 2 * TILE + 3, '#7c1a20', 12, 'center');
+
+  // 實習工廠外牆門牌與內部選手室門牌
+  const wx = 48 * TILE;
+  rect(g, wx - 28, 26 * TILE + 2, 56, 13, '#1f2b3d');
+  rect(g, wx - 28, 26 * TILE + 2, 56, 1, C.gold);
+  rect(g, wx - 28, 26 * TILE + 14, 56, 1, C.gold);
+  pixelText(g, '實習工廠', wx, 26 * TILE + 2, '#ffe8a0', 12, 'center');
+
+  rect(g, wx - 22, 19 * TILE + 2, 44, 13, '#2b4a6f');
+  rect(g, wx - 22, 19 * TILE + 2, 44, 1, '#9fd8ff');
+  rect(g, wx - 22, 19 * TILE + 14, 44, 1, '#9fd8ff');
+  pixelText(g, '選手室', wx, 19 * TILE + 2, '#ffffff', 12, 'center');
   return c;
 }
 
@@ -473,6 +536,43 @@ function deskCanvas() {
   });
 }
 
+function solderingBenchCanvas(isLeft: boolean) {
+  return cached(`solder${isLeft ? 'L' : 'R'}`, 16, 18, (g) => {
+    // 金屬工業工作桌主體
+    rect(g, 0, 2, 16, 10, '#627082');
+    rect(g, 0, 2, 16, 1, '#8fa0b5');
+    rect(g, 0, 12, 16, 4, '#3a4654');
+    rect(g, 1, 16, 2, 2, '#1f2630');
+    rect(g, 13, 16, 2, 2, '#1f2630');
+    if (isLeft) rect(g, 0, 2, 1, 14, OUT);
+    else rect(g, 15, 2, 1, 14, OUT);
+
+    // 綠色防靜電焊墊
+    rect(g, isLeft ? 2 : 0, 4, isLeft ? 14 : 14, 7, '#286e50');
+    rect(g, isLeft ? 2 : 0, 4, isLeft ? 14 : 14, 1, '#3c9970');
+
+    if (isLeft) {
+      // 控溫焊台機身 + 烙鐵 + 綠色電路板
+      rect(g, 2, 2, 5, 4, '#2b5f8f');
+      rect(g, 3, 3, 3, 2, '#ffe11a');
+      rect(g, 7, 5, 1, 3, '#d8dce2');
+      rect(g, 9, 6, 6, 4, '#1e8449');
+      rect(g, 10, 7, 1, 1, '#ffd84a');
+      rect(g, 12, 8, 1, 1, '#ffd84a');
+      rect(g, 13, 7, 1, 1, '#d8dce2');
+    } else {
+      // 示波器／電源供應器 + 電路板與焊錫捲
+      rect(g, 1, 6, 6, 4, '#1e8449');
+      rect(g, 2, 7, 1, 1, '#ffd84a');
+      rect(g, 4, 7, 2, 1, '#a8e6cf');
+      rect(g, 8, 2, 6, 5, '#485464');
+      rect(g, 9, 3, 4, 3, '#1a2c24');
+      rect(g, 9, 4, 4, 1, '#2ee06a');
+      rect(g, 10, 8, 3, 2, '#c8ccd2');
+    }
+  });
+}
+
 function plantCanvas() {
   return cached('plant', 16, 22, (g) => {
     rect(g, 4, 14, 8, 7, '#a0522d');
@@ -584,6 +684,9 @@ export function buildProps(): Prop[] {
           break;
         case 'e':
           add(deskCanvas(), tx, ty, 0, -2);
+          break;
+        case 'S':
+          add(solderingBenchCanvas(tileAt(tx - 1, ty) !== 'S'), tx, ty, 0, -2);
           break;
         case 'u':
           add(plantCanvas(), tx, ty, 0, -6);

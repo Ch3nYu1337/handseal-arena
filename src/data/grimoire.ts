@@ -236,6 +236,24 @@ export const SPELL_RECIPES: SpellRecipe[] = [
   },
 ];
 
+/** 收集齊 4 份校園真相線索後解鎖的隱藏終極奧義 */
+export const TRUE_ULTIMATE_RECIPE: SpellRecipe = {
+  id: 'true_neihu_restoration',
+  seals: ['fire', 'water', 'thunder'],
+  nameZh: '真・內湖神威・全獎復權',
+  nameEn: 'True Neihu Restoration',
+  kind: 'ultimate',
+  element: 'arcane',
+  basePower: 580,
+  shieldGain: 75,
+  healAmount: 55,
+  manaCost: 34,
+  armorBreak: 230,
+  reflectNext: true,
+  color: '#ffd84a',
+  description: '集齊 4 份校園真相線索解鎖的隱藏終極奧義！貫穿一切護盾造成毀滅打擊，並賦予全額護盾、大幅回血與下擊反彈！',
+};
+
 function sameSealSet(a: SealId[], b: SealId[]): boolean {
   if (a.length !== b.length) return false;
   const sa = [...a].sort();

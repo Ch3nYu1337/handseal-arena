@@ -1482,7 +1482,12 @@ export const RetroShader = {
     varying vec2 vUv;
     const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
     void main() {
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec4 tex = texture2D(tDiffuse, vUv);
+      if (tex.a < 0.01) {
+        gl_FragColor = vec4(0.0);
+        return;
+      }
+      vec3 c = tex.rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(vec3(l), c, uSaturation);
       vec2 px = floor(vUv * uResolution);
@@ -1490,7 +1495,7 @@ export const RetroShader = {
       float d = (BAYER[idx] + 0.5) / 16.0 - 0.5;
       vec3 L = uLevels - 1.0;
       vec3 q = floor(clamp(c, 0.0, 1.0) * L + 0.5 + d * uDither) / L;
-      gl_FragColor = vec4(clamp(q, 0.0, 1.0), 1.0);
+      gl_FragColor = vec4(clamp(q, 0.0, 1.0), tex.a);
     }
   `,
 };

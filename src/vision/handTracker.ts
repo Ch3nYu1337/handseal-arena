@@ -215,6 +215,23 @@ export function tickSealStability(
   return { lockedSeal: null, holdProgress: progress };
 }
 
+export function classifyTrackedHands(
+  landmarks: LandmarkPoint[][],
+  worldLandmarks: LandmarkPoint[][],
+  nowMs: number
+): { landmarks: LandmarkPoint[][]; classification: ClassificationResult } {
+  const raw = classifyHandLandmarks(landmarks, worldLandmarks);
+  const speeds = updatePalmSpeeds(landmarks, nowMs);
+  raw.handSpeed = speeds[raw.primaryIndex] ?? 0;
+  const parting = partingTracker.update(landmarks, nowMs);
+  raw.partingArmed = parting.armed;
+  raw.partingProgress = parting.progress;
+  raw.partingTriggered = parting.triggered;
+  raw.releasing = parting.triggered || (parting.armed && parting.progress > 0.22);
+  const classification = temporalFilter.push(raw);
+  return { landmarks, classification };
+}
+
 export function detectFrame(
   landmarker: HandLandmarker,
   video: HTMLVideoElement,
@@ -232,17 +249,7 @@ export function detectFrame(
 
   const landmarks = paired.map((p) => p.img);
   const worldLandmarks = paired.map((p) => p.world || p.img);
-
-  const raw = classifyHandLandmarks(landmarks, worldLandmarks);
-  const speeds = updatePalmSpeeds(landmarks, nowMs);
-  raw.handSpeed = speeds[raw.primaryIndex] ?? 0;
-  const parting = partingTracker.update(landmarks, nowMs);
-  raw.partingArmed = parting.armed;
-  raw.partingProgress = parting.progress;
-  raw.partingTriggered = parting.triggered;
-  raw.releasing = parting.triggered || (parting.armed && parting.progress > 0.22);
-  const classification = temporalFilter.push(raw);
-  return { landmarks, classification };
+  return classifyTrackedHands(landmarks, worldLandmarks, nowMs);
 }
 
 export function drawHandSkeletonOverlay(
@@ -252,7 +259,8 @@ export function drawHandSkeletonOverlay(
   landmarks: LandmarkPoint[][],
   detectedSeal: SealId | null,
   holdProgress: number,
-  dualHandReady: boolean
+  dualHandReady: boolean,
+  isSimulated = false
 ): void {
   ctx.clearRect(0, 0, width, height);
   if (!landmarks || landmarks.length === 0) return;
@@ -268,6 +276,32 @@ export function drawHandSkeletonOverlay(
 
     const px = (pt: LandmarkPoint) => (1 - pt.x) * width;
     const py = (pt: LandmarkPoint) => pt.y * height;
+
+    if (isSimulated) {
+      ctx.save();
+      ctx.fillStyle = `${accent}26`;
+      ctx.beginPath();
+      for (const idx of [0, 1, 2, 5, 9, 13, 17]) {
+        const x = px(hand[idx]);
+        const y = py(hand[idx]);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = `${accent}44`;
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (const [a, b] of HAND_CONNECTIONS) {
+        ctx.moveTo(px(hand[a]), py(hand[a]));
+        ctx.lineTo(px(hand[b]), py(hand[b]));
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.strokeStyle = accent;

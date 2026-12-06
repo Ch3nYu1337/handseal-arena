@@ -1,4 +1,4 @@
-import { BOSSES, SEALS, SEAL_ORDER, SPELL_RECIPES } from '../data/grimoire';
+import { BOSSES, SEALS, SEAL_ORDER, SPELL_RECIPES, TRUE_ULTIMATE_RECIPE } from '../data/grimoire';
 import { ElementIcon, HandGestureIcon, ReleaseGestureIcon } from './GestureGuide';
 import { ELEMENT_HEX } from '../three/vfx';
 import type { SealId } from '../types/game';
@@ -16,7 +16,7 @@ function SealBadge({ sealId }: { sealId: SealId }) {
   );
 }
 
-export function GrimoireView() {
+export function GrimoireView({ trueUltUnlocked = false }: { trueUltUnlocked?: boolean }) {
   return (
     <div className="grid">
       <section className="span-12">
@@ -108,6 +108,32 @@ export function GrimoireView() {
                   <td className="small muted">{r.description}</td>
                 </tr>
               ))}
+              <tr style={{ background: trueUltUnlocked ? 'rgba(255, 216, 74, 0.12)' : 'rgba(255, 255, 255, 0.03)' }}>
+                <td>
+                  <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                    {TRUE_ULTIMATE_RECIPE.seals.map((sid, i) => (
+                      <SealBadge key={`true_ult_${i}`} sealId={sid} />
+                    ))}
+                  </div>
+                </td>
+                <td>
+                  <div style={{ fontWeight: 600, color: '#ffd84a' }}>
+                    {trueUltUnlocked ? `★ ${TRUE_ULTIMATE_RECIPE.nameZh}` : '🔒 隱藏終極奧義'}
+                  </div>
+                  <div className="small muted">{trueUltUnlocked ? TRUE_ULTIMATE_RECIPE.nameEn : '需集齊 4 份校園真相線索'}</div>
+                </td>
+                <td className="mono" style={{ color: '#ffd84a' }}>
+                  {trueUltUnlocked
+                    ? `ATK ${TRUE_ULTIMATE_RECIPE.basePower} · SHD +${TRUE_ULTIMATE_RECIPE.shieldGain} · HP +${TRUE_ULTIMATE_RECIPE.healAmount}`
+                    : '???'}
+                </td>
+                <td className="mono">{trueUltUnlocked ? `${TRUE_ULTIMATE_RECIPE.manaCost} MP` : '—'}</td>
+                <td className="small muted">
+                  {trueUltUnlocked
+                    ? TRUE_ULTIMATE_RECIPE.description
+                    : '在冒險模式探索教室、中庭、實習工廠與選手室，找齊 4 份真相線索即可解鎖！'}
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>

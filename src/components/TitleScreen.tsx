@@ -3,6 +3,7 @@ import { utSfx } from '../audio/utSfx';
 import { CHARACTERS, getCharacter, type CharacterId } from '../data/characters';
 import { HeartIcon } from '../ui/pixelArt';
 import { CharacterPreview } from './CharacterPreview';
+import { TitleStageBackdrop } from './TitleStageBackdrop';
 
 export interface UtListItem {
   key: string;
@@ -95,19 +96,25 @@ export function UtList({
 interface TitleScreenProps {
   characterId: CharacterId;
   saveSummary: string | null;
+  endlessUnlocked: boolean;
+  endlessRecord: string | null;
   onAdventure: (fresh: boolean) => void;
   onFreeBattle: () => void;
+  onBossRush: () => void;
   onMultiplayer: () => void;
   onSelectCharacter: () => void;
   onPrologue: () => void;
 }
 
-/** 主畫面：冒險 / 自由挑戰 / 多人 / 選角 / 序章；右邊是目前法師在跳舞 */
+/** 主畫面：冒險 / 自由挑戰 / 無盡挑戰 / 多人 / 選角 / 序章；右邊是目前法師在跳舞 */
 export function TitleScreen({
   characterId,
   saveSummary,
+  endlessUnlocked,
+  endlessRecord,
   onAdventure,
   onFreeBattle,
+  onBossRush,
   onMultiplayer,
   onSelectCharacter,
   onPrologue,
@@ -123,6 +130,13 @@ export function TitleScreen({
       : { key: 'start', label: '開始冒險', sub: '走進校園', run: () => onAdventure(true) },
     ...(saveSummary ? [{ key: 'reset', label: '重新開始冒險', run: () => setConfirmReset(true) }] : []),
     { key: 'free', label: '自由挑戰', sub: '直接選首領對戰', run: onFreeBattle },
+    {
+      key: 'endless',
+      label: '無盡挑戰',
+      sub: endlessUnlocked ? endlessRecord || '血量不重置・強化三連戰' : '🔒 全破三幕解鎖',
+      disabled: !endlessUnlocked,
+      run: onBossRush,
+    },
     { key: 'multi', label: '多人共鬥', sub: '最多 4 人', run: onMultiplayer },
     { key: 'char', label: '選擇法師', sub: ch.nameZh, run: onSelectCharacter },
     { key: 'prologue', label: '重看序章', run: onPrologue },
@@ -130,6 +144,7 @@ export function TitleScreen({
 
   return (
     <div className="title-screen">
+      <TitleStageBackdrop />
       <div className="title-left">
         <div className="title-logo">
           <HeartIcon size={22} />

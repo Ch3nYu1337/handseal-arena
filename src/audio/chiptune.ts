@@ -3,7 +3,7 @@ import { utSfx } from './utSfx';
 /**
  * 原創 8-bit 配樂引擎（Web Audio 即時合成，不用任何音檔）：
  * 方波 / 脈衝波主旋律、三角波低音、脈衝波琶音、噪音合成的鼓組。
- * 序章一首、戰鬥三首（每一幕一首）。
+ * 序章、主選單、校園冒險各一首，戰鬥三首（每一幕一首）。
  */
 
 type Note = [pitch: string | null, steps: number];
@@ -185,6 +185,110 @@ const BATTLE_FINAL: Song = {
   arpWave: 'pulse25',
   mix: { lead: 0.052, arp: 0.014, bass: 0.22, drums: 0.5 },
   volume: 0.62,
+};
+
+/** 主選單《結印法師・畢典風暴》：D 小調／F 大調、118 BPM，輕快帶點熱血與魔導氣息的主題曲 */
+export const TITLE_SONG: Song = {
+  name: 'title',
+  bpm: 118,
+  stepsPerBeat: 4,
+  beatsPerBar: 4,
+  chords: [
+    { bass: 'D2', arp: ['D4', 'F4', 'A4'] },
+    { bass: 'A#1', arp: ['A#3', 'D4', 'F4'] },
+    { bass: 'C2', arp: ['C4', 'E4', 'G4'] },
+    { bass: 'A1', arp: ['A3', 'C#4', 'E4'] },
+    { bass: 'D2', arp: ['D4', 'F4', 'A4'] },
+    { bass: 'A#1', arp: ['A#3', 'D4', 'F4'] },
+    { bass: 'G2', arp: ['G3', 'A#3', 'D4'] },
+    { bass: 'A1', arp: ['A3', 'C#4', 'E4'] },
+    { bass: 'F2', arp: ['F4', 'A4', 'C5'] },
+    { bass: 'C2', arp: ['C4', 'E4', 'G4'] },
+    { bass: 'D2', arp: ['D4', 'F4', 'A4'] },
+    { bass: 'A#1', arp: ['A#3', 'D4', 'F4'] },
+    { bass: 'G2', arp: ['G3', 'A#3', 'D4'] },
+    { bass: 'C2', arp: ['C4', 'E4', 'G4'] },
+    { bass: 'A#1', arp: ['A#3', 'D4', 'F4'] },
+    { bass: 'A1', arp: ['A3', 'C#4', 'E4'] },
+  ],
+  bass: 'R.O.R.O.R.F.O.R.',
+  arp: '0121021201210212',
+  lead: [
+    ['D5', 2], ['F5', 2], ['A5', 4], ['G5', 2], ['F5', 2], ['E5', 2], ['D5', 2],
+    ['F5', 4], ['D5', 4], ['A#4', 4], ['D5', 4],
+    ['C5', 2], ['E5', 2], ['G5', 4], ['F5', 2], ['E5', 2], ['D5', 2], ['C5', 2],
+    ['E5', 6], ['C#5', 2], ['A4', 4], [null, 4],
+    ['D5', 2], ['F5', 2], ['A5', 4], ['D6', 4], ['C6', 2], ['A5', 2],
+    ['A#5', 4], ['A5', 2], ['G5', 2], ['F5', 4], ['D5', 4],
+    ['G5', 2], ['A#5', 2], ['A5', 2], ['G5', 2], ['F5', 4], ['D5', 4],
+    ['E5', 6], ['F5', 2], ['E5', 4], ['C#5', 4],
+    ['F5', 4], ['A5', 2], ['C6', 2], ['A5', 4], ['F5', 4],
+    ['G5', 4], ['E5', 2], ['G5', 2], ['C6', 4], ['G5', 4],
+    ['A5', 2], ['A#5', 2], ['A5', 2], ['G5', 2], ['F5', 4], ['D5', 4],
+    ['F5', 2], ['G5', 2], ['A5', 4], ['F5', 4], ['D5', 4],
+    ['G5', 2], ['A5', 2], ['A#5', 4], ['D6', 4], ['A#5', 4],
+    ['C6', 4], ['G5', 2], ['E5', 2], ['G5', 4], ['C6', 4],
+    ['D6', 4], ['C6', 2], ['A#5', 2], ['A5', 4], ['F5', 4],
+    ['E5', 6], ['D5', 2], ['C#5', 4], [null, 4],
+  ],
+  drums: { kick: 'x.....x...x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' },
+  leadWave: 'pulse25',
+  arpWave: 'pulse12',
+  mix: { lead: 0.048, arp: 0.015, bass: 0.17, drums: 0.34 },
+  echo: true,
+  volume: 0.68,
+};
+
+/** 開始冒險《午後校園》：G 大調／E 小調、106 BPM，溫暖帶點懷舊感的小鎮散步曲 */
+export const OVERWORLD_SONG: Song = {
+  name: 'overworld',
+  bpm: 106,
+  stepsPerBeat: 2,
+  beatsPerBar: 4,
+  chords: [
+    { bass: 'G2', arp: ['G4', 'B4', 'D5'] },
+    { bass: 'D2', arp: ['F#4', 'A4', 'D5'] },
+    { bass: 'E2', arp: ['E4', 'G4', 'B4'] },
+    { bass: 'B1', arp: ['D4', 'F#4', 'B4'] },
+    { bass: 'C2', arp: ['C4', 'E4', 'G4'] },
+    { bass: 'G2', arp: ['G4', 'B4', 'D5'] },
+    { bass: 'A1', arp: ['A3', 'C4', 'E4'] },
+    { bass: 'D2', arp: ['D4', 'F#4', 'A4'] },
+    { bass: 'E2', arp: ['E4', 'G4', 'B4'] },
+    { bass: 'B1', arp: ['D4', 'F#4', 'B4'] },
+    { bass: 'C2', arp: ['C4', 'E4', 'G4'] },
+    { bass: 'G2', arp: ['G4', 'B4', 'D5'] },
+    { bass: 'A1', arp: ['A3', 'C4', 'E4'] },
+    { bass: 'D2', arp: ['D4', 'F#4', 'A4'] },
+    { bass: 'C2', arp: ['C4', 'E4', 'G4'] },
+    { bass: 'D2', arp: ['D4', 'F#4', 'A4'] },
+  ],
+  bass: 'R..FR.O.',
+  arp: '01210121',
+  lead: [
+    ['D5', 2], ['G5', 2], ['B5', 2], ['A5', 2],
+    ['F#5', 3], ['E5', 1], ['D5', 4],
+    ['E5', 2], ['G5', 2], ['B5', 2], ['G5', 2],
+    ['F#5', 4], ['D5', 2], [null, 2],
+    ['E5', 2], ['G5', 2], ['C6', 2], ['B5', 2],
+    ['B5', 2], ['A5', 2], ['G5', 4],
+    ['A5', 2], ['E5', 2], ['G5', 2], ['E5', 2],
+    ['F#5', 6], [null, 2],
+    ['G5', 2], ['B5', 2], ['E6', 2], ['D6', 2],
+    ['B5', 3], ['A5', 1], ['F#5', 4],
+    ['G5', 2], ['A5', 2], ['C6', 2], ['B5', 2],
+    ['B5', 4], ['G5', 4],
+    ['E5', 2], ['G5', 2], ['A5', 2], ['C6', 2],
+    ['B5', 2], ['A5', 2], ['F#5', 4],
+    ['G5', 2], ['E5', 2], ['G5', 2], ['B5', 2],
+    ['A5', 4], ['F#5', 2], [null, 2],
+  ],
+  drums: { kick: 'x...x...', snare: '........', hat: '..x...x.' },
+  leadWave: 'square',
+  arpWave: 'pulse25',
+  mix: { lead: 0.038, arp: 0.016, bass: 0.16, drums: 0.16 },
+  echo: true,
+  volume: 0.66,
 };
 
 export const BATTLE_SONGS: Song[] = [BATTLE_FIRE, BATTLE_THUNDER, BATTLE_FINAL];
@@ -482,5 +586,7 @@ export class ChiptunePlayer {
 
 /** 序章配樂 */
 export const prologueMusic = new ChiptunePlayer(PROLOGUE_SONG);
+/** 主選單／校園冒險配樂 */
+export const sceneMusic = new ChiptunePlayer();
 /** 戰鬥配樂（依幕切換曲目） */
 export const battleMusic = new ChiptunePlayer();

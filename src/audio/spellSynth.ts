@@ -103,7 +103,7 @@ class SpellSynthEngine {
     const offsetSec = mode === 'intro' ? 0 : 2.5;
     const durationSec = mode === 'intro' ? 3.85 : 1.32;
     const rate = mode === 'intro' ? 1.0 : 1.05;
-    const vol = mode === 'intro' ? 0.92 : 0.9;
+    const vol = mode === 'intro' ? 0.98 : 0.9;
 
     const ctx = this.ensureCtx();
     if (ctx) {
