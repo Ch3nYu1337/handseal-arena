@@ -37,6 +37,54 @@ export function VoiceCastBanner({ battle }: { battle: BattleSnapshot }) {
   );
 }
 
+const SHOW_KEYWORD_MS = 2600;
+
+/** 字幕裡把聽到的口令標成黃底，其他字照原樣 */
+function highlightKeyword(text: string, keyword: string | null) {
+  if (!keyword) return text;
+  const i = text.indexOf(keyword);
+  if (i < 0) return text;
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark>{keyword}</mark>
+      {text.slice(i + keyword.length)}
+    </>
+  );
+}
+
+/** 喊出口令時額外跳一個「口令『破』」的大字提示 */
+export function VoiceKeyword({ voice }: { voice: VoiceTelemetry }) {
+  const [kw, setKw] = useState<string | null>(null);
+  const seen = useRef(0);
+  const timer = useRef(0);
+
+  useEffect(() => {
+    if (!voice.active || !voice.lastMatchedKeyword) return;
+    if (!voice.keywordAt || voice.keywordAt === seen.current) return;
+    seen.current = voice.keywordAt;
+    setKw(voice.lastMatchedKeyword);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setKw(null), SHOW_KEYWORD_MS);
+    return () => window.clearTimeout(timer.current);
+  }, [voice.active, voice.keywordAt, voice.lastMatchedKeyword]);
+
+  useEffect(() => {
+    if (!voice.active) {
+      setKw(null);
+      seen.current = 0;
+    }
+  }, [voice.active]);
+
+  if (!kw) return null;
+  return (
+    <div className="voice-keyword" role="status" aria-live="polite">
+      <span>口令</span>
+      <b>「{kw}」</b>
+    </div>
+  );
+}
+
 export function MicCaption({ voice, offset }: { voice: VoiceTelemetry; offset: boolean }) {
   const [line, setLine] = useState('');
   const [key, setKey] = useState(0);
@@ -64,7 +112,7 @@ export function MicCaption({ voice, offset }: { voice: VoiceTelemetry; offset: b
   if (!voice.active || !line) return null;
   return (
     <p className={`mic-caption${offset ? ' is-above-battle' : ''}`} key={key} aria-live="polite">
-      <span className="mic-tag" aria-hidden="true">MIC</span> {line}
+      <span className="mic-tag" aria-hidden="true">MIC</span> {highlightKeyword(line, voice.lastMatchedKeyword)}
     </p>
   );
 }

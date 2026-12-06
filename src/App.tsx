@@ -3,7 +3,7 @@ import { BOSSES, REQUIRED_SEALS_TO_CAST, SEALS, resolveSpell } from './data/grim
 import { BattleEngine } from './engine/battleEngine';
 import { VoiceChantEngine } from './audio/voiceEngine';
 import { BootScreen } from './components/hud/BootScreen';
-import { MicCaption, VoiceCastBanner } from './components/hud/VoiceFeedback';
+import { MicCaption, VoiceCastBanner, VoiceKeyword } from './components/hud/VoiceFeedback';
 import { isEmbedPermissionError, mediaBlockedByEmbed } from './ui/mediaAccess';
 import { spellSynth } from './audio/spellSynth';
 import { utSfx } from './audio/utSfx';
@@ -100,6 +100,7 @@ const INITIAL_VOICE: VoiceTelemetry = {
   powerMultiplier: 1.0,
   lastTranscript: '',
   lastMatchedKeyword: null,
+  keywordAt: 0,
   waveform: new Array(40).fill(0),
 };
 
@@ -1915,6 +1916,7 @@ export default function App() {
         )}
 
         {scene === 'battle' && <VoiceCastBanner battle={battle} />}
+        <VoiceKeyword voice={voice} />
 
         {/* 底部置中：Undertale 戰鬥框 */}
         <div className="hud-bottom-center">
@@ -2080,7 +2082,7 @@ export default function App() {
         {scene === 'battle' && <GameOverScreen {...phaseProps} />}
       </div>
 
-      <MicCaption voice={voice} offset={scene === 'battle'} />
+      <MicCaption voice={voice} offset={scene === 'battle' && battle.phase === 'fighting'} />
 
       {embedNotice && (
         <div className={`ut-box embed-banner${scene === 'battle' ? ' is-battle' : ''}`} role="status">

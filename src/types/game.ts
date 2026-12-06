@@ -132,6 +132,8 @@ export interface VoiceTelemetry {
   powerMultiplier: number;
   lastTranscript: string;
   lastMatchedKeyword: string | null;
+  /** 最近一次聽到口令的時間（performance.now；0 = 沒聽過），畫面用它決定要不要跳提示 */
+  keywordAt: number;
   waveform: number[];
 }
 

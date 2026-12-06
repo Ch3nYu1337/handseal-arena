@@ -61,6 +61,7 @@ export class VoiceChantEngine {
       powerMultiplier: 1.0,
       lastTranscript: '',
       lastMatchedKeyword: null,
+      keywordAt: 0,
       waveform: new Array(40).fill(0),
     };
   }
@@ -96,6 +97,7 @@ export class VoiceChantEngine {
       powerMultiplier: mult,
       lastTranscript: '鍵盤詠唱觸發 (Simulated Chant)',
       lastMatchedKeyword: '詠唱',
+      keywordAt: performance.now(),
       waveform: Array.from({ length: 40 }, (_, i) =>
         Math.sin(i * 0.55) * this.simImpulse * Math.sin((i / 39) * Math.PI)
       ),
@@ -237,6 +239,7 @@ export class VoiceChantEngine {
           ...this.telemetry,
           lastTranscript: transcript.slice(-24),
           lastMatchedKeyword: matched || this.telemetry.lastMatchedKeyword,
+          keywordAt: matched ? performance.now() : this.telemetry.keywordAt,
         };
         // 同一句話（同一個辨識結果）被拿去加成過，就不再重複給
         if (matched && idx !== this.consumedResultIdx) {
