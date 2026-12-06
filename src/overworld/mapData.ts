@@ -3,60 +3,86 @@ import { CHARACTERS, getCharacter } from '../data/characters';
 import { CAMPUS_CLUES, type ClueId } from '../data/progression';
 
 /**
- * 地圖資料：臺北市立內湖高工（56×36 格，每格 16px）。
- * 校門口 → 中庭 → 評審會場（第一幕）/ 三年級教室 → 實習工廠與選手室 / 大禮堂（第二幕、最終幕）。
+ * 地圖資料：臺北市立內湖高工（64×54 格，每格 16px），配置參考學校的校園平面圖：
+ * 左側實習工場（上方選手室）、上方教學大樓（三年級教室）、中間中庭（露天舞台）、
+ * 下方行政大樓（第一會議室＝評審會場）、右下活動中心（大禮堂）、右側操場與籃球場、左下停車場，
+ * 最下面是校門與成功路。
  */
 
 export const TILE = 16;
+/** 地圖配置版本：改版後舊存檔的位置會被送回校門口 */
+export const MAP_VERSION = 2;
 
 // 圖例
-//   ' ' 虛空   # 牆頂   W 牆面   . 石磚   , 草地   = 木地板   c 紅地毯   s 舞台
+//   ' ' 虛空   # 牆頂   W 牆面   R 屋頂   . 石磚   , 草地   = 木地板   c 紅地毯   s 舞台
 //   h 禮堂座椅   - 室內地磚   t 評審長桌   e 課桌   S 焊接台   L 置物櫃 / 檔案櫃   u 盆栽
-//   T 樹   b 長椅   f 花圃   w 噴水池   B 公佈欄   V 販賣機   d 門口
+//   T 樹   b 長椅   f 花圃   w 噴水池   B 公佈欄   V 販賣機   d 門口   Z 樓梯   o 露天舞台講台
 //   F 圍牆   g 門柱   n 告示牌   k 警衛室   r 馬路   H 樹籬
+//   Q 跑道   D 司令台   G 垃圾場   J 籃球場   Y 籃框   P 停車場   K 汽車   M 機車停車棚
 export const MAP_ROWS: readonly string[] = [
-  '                                                        ',
-  '        ########################                        ',
-  '        #WWWWWWWWWWWWWWWWWWWWWW#                        ',
-  '        #ssssssssssssssssssssss#                        ',
-  '        #ssssssssssssssssssssss#                        ',
-  '        #ssssssssssssssssssssss#                        ',
-  '        #======================#                        ',
-  '        #=hhhhhhhh=cc=hhhhhhhh=#                        ',
-  '        #==========cc==========#                        ',
-  '        #=hhhhhhhh=cc=hhhhhhhh=#                        ',
-  '        #==========cc==========#                        ',
-  '        #=hhhhhhhh=cc=hhhhhhhh=#                        ',
-  '        #==========cc==========#                        ',
-  '###################dd###################################',
-  '#WWWWWWWW#WWWWWWWWWddWWWWWWWWW#WWWWWWWW#WWWWWWWWWWWWWWW#',
-  '#LL----LL#,BB,,,,,....,,,,,,V,#LL--LL--#L-SS-------SS-L#',
-  '#--------#,,,,,,,,....,,,,,,,,#--------#---------------#',
-  '#-tttttt-#,T,,,,,......,,,,T,,#-ee-ee--#---------------#',
-  '#-tttttt-#,,,,bb,.wwww.,bb,,,,#--------#---------------#',
-  '#--------#,,,,,,,.wwww.,,,,,,,#-ee-ee--########dd#######',
-  '#--------#,,,,,,,......,,,,,,,#--------#WWWWWWWddWWWWWW#',
-  '#--------d....................d--------d---------------#',
-  '#--------d....................d--------d---------------#',
-  '#-u----u-#,,,,,,,,....,,,,,,,,#-ee-ee--#--SS-------SS--#',
-  '#--------#,T,,,,,,....,,,,,T,,#--------#---------------#',
-  '#--------#,,,fff,,....,,fff,,,#------u-#L-------------L#',
-  '##########,,,,,,,,....,,,,,,,,#################dd#######',
-  'WWWWWWWWWW,,,,,,,,....,,,,,,,,WWWWWWWWWWWWWWWWWddWWWWWWW',
-  'FFFFFFFFFFFFFFFFg......gFFFFFFFFFFFFFFFFFFFFFFF..FFFFFFF',
-  '...............n.........kk...................n.........',
-  '.........................kk.............................',
-  'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-  'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-  'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-  '........................................................',
-  'HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH',
+  'HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH',
+  'H,################...RRRRRRRRRRRRRRRRRRRRRRRRRRRRR..,,,,,,Q,,GGH',
+  'H,#WWWWWWWWWWWWWW#...RRRRRRRRRRRRRRRRRRRRRRRRRRRRR..,,,,QQQQQ,,H',
+  'H,#LL----------LL#...RRRRRRRRRRRRRRRRRRRRRRRRRRRRR..,,,QQQQQQQ,H',
+  'H,#--------------#...RRRRRRRRRRRRRRRRRRRRRRRRRRRRR..,,QQQ,,,QQQH',
+  'H,#-SS--SS--SS---#...RRRRRRRRRRRRRRRRRRRRRRRRRRRRR..,,QQ,,,,,QQH',
+  'H,#--------------d...RRRRRRRRRRRRRRRRRRRRRRRRRRRRR..,,QQ,,,,,QQH',
+  'H,#--------------d...RRRRRRRRRRRRRRRRRRRRRRRRRRRRR..,,QQ,,,,,QQH',
+  'H,#-SS--SS-------#...WWWWWWWWWWWWWWWWWWWWWWWWWWWWW..,,QQ,,,,,QQH',
+  'H,#--------------#....ZZ...........ZZ..........ZZ...,,QQ,,,,,QQH',
+  'H,#-------------u#....ZZ...........ZZ..........ZZ...,,QQ,,,,,QQH',
+  'H,#######dd#######...RRRRRRRR############RRRRRRRRR..,,QQ,,,,,QQH',
+  'H,#WWWWWWddWWWWWW#...RRRRRRRR#WWWWWWWWWW#RRRRRRRRR..,,QQ,,,,,QQH',
+  'H,#L------------L#...RRRRRRRR#u---------#RRRRRRRRR..,,QQ,,,,,QQH',
+  'H,#--------------#...RRRRRRRR#-ee-ee-ee-#RRRRRRRRR..,,QQ,,,,,QQH',
+  'H,#-SS--SS--SS---#...RRRRRRRR#----------#RRRRRRRRR..,,QQ,,,,,QQH',
+  'H,#--------------#...RRRRRRRR#-ee-ee-ee-#RRRRRRRRR..,,QQ,,,,,QQH',
+  'H,#--------------#...RRRRRRRR#L--------L#RRRRRRRRR..,,QQ,,,,,QQH',
+  'H,#--------------d...WWWWWWWW#####dd#####WWWWWWWWW..,,QQ,,,,,QQH',
+  'H,#-SS--SS--SS---d.......................V..BB......DDQQ,,,,,QQH',
+  'H,#--------------#............T..ff.................DDQQ,,,,,QQH',
+  'H,#--------------#n..............fff..fffffffff.....DDQQ,,,,,QQH',
+  'H,#--------------#....oo............................DDQQ,,,,,QQH',
+  'H,#-SS--SS--SS---#....oo...............bb..bb...T...,,QQ,,,,,QQH',
+  'H,#--------------#..................................n,QQ,,,,,QQH',
+  'H,#L------------u#...............fff..fffffffff.....,,QQ,,,,,QQH',
+  'H,################............T..ff.................,,QQ,,,,,QQH',
+  'H,RRRRRRRRRRRRRRRR..................................,,QQ,,,,,QQH',
+  'H,RRRRRRRRRRRRRRRR...#########dd##################..,,QQ,,,,,QQH',
+  'H,RRRRRRRRRRRRRRRR...#WWWWWWW#--#WWW#WWWWWWWWWWWW#..,,QQ,,,,,QQH',
+  'H,RRRRRRRRRRRRRRRR...#L-----L#--#L-L#ussssssssssu#..,,QQ,,,,,QQH',
+  'H,RRRRRRRRRRRRRRRR...#-ttttt-#--#---#ssssssssssss#..,,QQ,,,,,QQH',
+  'H,RRRRRRRRRRRRRRRR...#-ttttt-#--#-e-#ssssssssssss#..,,QQ,,,,,QQH',
+  'H,RRRRRRRRRRRRRRRR...#-------#--d---#=====cc=====#..,,QQQ,,,QQQH',
+  'H,RRRRRRRRRRRRRRRR...#-------#--d---#=====cc=====#..,,,QQQQQQQ,H',
+  'H,RRRRRRRRRRRRRRRR...#-------d--#---#=hhh=cc=hhh=#..,,,,QQQQQ,,H',
+  'H,RRRRRRRRRRRRRRRR...#u------d--#--u#=====cc=====#..,,,,,,Q,,,,H',
+  'H,WWWWWWWWWWWWWWWW...#########dd#####=hhh=cc=hhh=#..,,,,,,,,,,,H',
+  'HPPKPKPPPKPPPKPKPP...WWWWWWWWWddWWWW#=====cc=====#..,JJYJJJJYJJH',
+  'HPPKPKPPPKPPPKPKPP..................#=hhh=cc=hhh=#..,JJJJJJJJJJH',
+  'HPPPPPPPPPPPPPPPPP....T............T#=====cc=====#..,JJJJJJJJJJH',
+  'HPPPPPPPPPPPPPPPPP......wwww........#=hhh=cc=hhh=#..,JJJJJJJJJJH',
+  'HPPPPPPPPPPPPPPPPP......wwww........#=====cc=====#..,JJJJJJJJJJH',
+  'HPPPPPPPPPPPPPPPPP..................######dd######..,JJJJJJJJJJH',
+  'HPPPKPPPKPPPKPPPPP.kk...............WWWWWWddWWWWWW..,JJJJJJJJJJH',
+  'HPPPKPPPKPPPKPPPPP.kk.........................MMMM..,JJYJJJJYJJH',
+  'FFFFFFFFFFFFFFFFFFFFFFg.....gFFFg..gFFFFFFFFFFFFFFFFFFFFFFFFFFFF',
+  '.....................n..........................................',
+  '................................................................',
+  'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
+  'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
+  'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
+  '................................................................',
+  'HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH',
 ];
 
 export const MAP_W = MAP_ROWS[0].length;
 export const MAP_H = MAP_ROWS.length;
 
-const SOLID = new Set([' ', '#', 'W', 'h', 't', 'e', 'S', 'L', 'u', 'T', 'b', 'f', 'w', 'B', 'V', 'F', 'g', 'n', 'k', 'H']);
+const SOLID = new Set([
+  ' ', '#', 'W', 'R', 'h', 't', 'e', 'S', 'L', 'u', 'T', 'b', 'f', 'w', 'B', 'V', 'F', 'g', 'n', 'k', 'H',
+  'o', 'D', 'G', 'Y', 'K', 'M',
+]);
 
 export function tileAt(tx: number, ty: number): string {
   if (ty < 0 || ty >= MAP_H || tx < 0 || tx >= MAP_W) return ' ';
@@ -67,16 +93,103 @@ export function isSolidTile(tx: number, ty: number): boolean {
   return SOLID.has(tileAt(tx, ty));
 }
 
+export type ZoneId =
+  | 'contestant'
+  | 'workshop'
+  | 'parking'
+  | 'class'
+  | 'teaching'
+  | 'court'
+  | 'review'
+  | 'admin'
+  | 'hall'
+  | 'field'
+  | 'courts'
+  | 'westway'
+  | 'eastway'
+  | 'street'
+  | 'gate';
+
+interface Zone {
+  id: ZoneId;
+  name: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** 區域（由上往下比對，先符合的算數） */
+export const ZONES: readonly Zone[] = [
+  { id: 'contestant', name: '實習工廠・選手室', x0: 2, y0: 1, x1: 17, y1: 11 },
+  { id: 'workshop', name: '實習工廠', x0: 2, y0: 12, x1: 17, y1: 37 },
+  { id: 'parking', name: '停車場', x0: 1, y0: 38, x1: 17, y1: 45 },
+  { id: 'class', name: '三年級教室', x0: 29, y0: 11, x1: 40, y1: 18 },
+  { id: 'teaching', name: '教學大樓', x0: 21, y0: 1, x1: 49, y1: 18 },
+  { id: 'court', name: '中庭', x0: 21, y0: 19, x1: 49, y1: 27 },
+  { id: 'review', name: '評審會場', x0: 21, y0: 28, x1: 29, y1: 37 },
+  { id: 'admin', name: '行政大樓', x0: 21, y0: 28, x1: 35, y1: 38 },
+  { id: 'hall', name: '大禮堂', x0: 36, y0: 28, x1: 49, y1: 44 },
+  { id: 'field', name: '操場', x0: 52, y0: 1, x1: 62, y1: 37 },
+  { id: 'courts', name: '籃球場', x0: 53, y0: 38, x1: 62, y1: 45 },
+  { id: 'westway', name: '西側走廊', x0: 18, y0: 1, x1: 20, y1: 37 },
+  { id: 'eastway', name: '東側走廊', x0: 50, y0: 1, x1: 51, y1: 44 },
+  { id: 'street', name: '校門口', x0: 0, y0: 46, x1: 63, y1: 53 },
+  { id: 'gate', name: '校門口', x0: 18, y0: 38, x1: 52, y1: 45 },
+];
+
+export function zoneAt(tx: number, ty: number): Zone | null {
+  for (const z of ZONES) if (tx >= z.x0 && tx <= z.x1 && ty >= z.y0 && ty <= z.y1) return z;
+  return null;
+}
+
 /** 地圖上的區域名稱（進入時左上角跳出名字） */
 export function areaAt(tx: number, ty: number): string {
-  if (ty <= 13 && tx >= 8 && tx <= 31) return '大禮堂';
-  if (ty >= 28) return '校門口';
-  if (tx >= 40 && ty <= 19) return '實習工廠・選手室';
-  if (tx >= 40) return '實習工廠';
-  if (tx <= 9) return '評審會場';
-  if (tx >= 30) return '三年級教室';
-  return '中庭';
+  return zoneAt(tx, ty)?.name ?? '內湖高工';
 }
+
+/** 噴水池左上角那一格（水光動畫用） */
+export const FOUNTAIN = (() => {
+  for (let ty = 0; ty < MAP_ROWS.length; ty++) {
+    const tx = MAP_ROWS[ty].indexOf('w');
+    if (tx >= 0) return { tx, ty };
+  }
+  return { tx: 0, ty: 0 };
+})();
+
+/** 中庭露天舞台：半圓形看台的圓心（px）與半徑（px），講台在西側、看台朝東展開 */
+export const AMPHITHEATER = { cx: 24 * TILE, cy: 23 * TILE, r: 6 * TILE };
+
+/** 畫在地面上的字：屋頂大字、門牌（px，文字中心） */
+export interface MapLabel {
+  text: string;
+  x: number;
+  y: number;
+  kind: 'roof' | 'roofV' | 'plate' | 'plateBlue' | 'ground' | 'groundV' | 'banner';
+}
+
+export const MAP_LABELS: readonly MapLabel[] = [
+  { text: '教學大樓', x: 35.5 * TILE, y: 3 * TILE, kind: 'roof' },
+  { text: '實習工場', x: 10 * TILE, y: 27.6 * TILE, kind: 'roofV' },
+  { text: '畢業典禮', x: 43 * TILE, y: 29 * TILE + 3, kind: 'banner' },
+  { text: '行政大樓', x: 25.5 * TILE, y: 38 * TILE + 2, kind: 'plate' },
+  { text: '活動中心', x: 39 * TILE, y: 44 * TILE + 2, kind: 'plate' },
+  { text: '三年級', x: 37.5 * TILE, y: 18 * TILE + 2, kind: 'plate' },
+  { text: '選手室', x: 13.5 * TILE, y: 12 * TILE + 2, kind: 'plateBlue' },
+  { text: '操場', x: 58.5 * TILE, y: 13 * TILE, kind: 'groundV' },
+  { text: '停車場', x: 9 * TILE, y: 41 * TILE + 8, kind: 'ground' },
+];
+
+/** 告示牌內容（依位置） */
+const SIGNS: Record<string, string[]> = {
+  '21,47': ['* 「臺北市立內湖高工・畢業典禮 今日舉行」', '* 下面有人用紅筆寫了一行小字：「再拔一獎」。'],
+  '18,21': [
+    '* 「實習工場」樓層簡介：',
+    '* 5F 資訊科　4F 控制科　3F 電子科　2F 電機科　1F 冷凍科 辦公室',
+    '* 一樓實習工廠內設電子／電機選手室。走廊盡頭傳來焊錫松香的味道。',
+  ],
+  '52,24': ['* 「操場使用規則：典禮期間暫停開放」', '* 有人在旁邊補了一句：「但真相不會暫停。」'],
+};
 
 export type Dir = 'down' | 'up' | 'left' | 'right';
 
@@ -135,7 +248,7 @@ export interface OwObject {
 /** tx 取 .5 = 該格中心；ty 是腳底所在的格列 */
 const at = (tx: number, ty: number) => ({ x: tx * TILE, y: ty * TILE + 14 });
 
-export const START_POS = { ...at(20, 32), dir: 'up' as Dir };
+export const START_POS = { ...at(25, 50), dir: 'up' as Dir };
 
 /** 依進度產生目前地圖上的物件（NPC 會隨劇情換位置、換台詞） */
 export function buildObjects(p: Progress): OwObject[] {
@@ -145,7 +258,7 @@ export function buildObjects(p: Progress): OwObject[] {
   // ---- 校門口 ----
   list.push({
     id: 'guard',
-    ...at(24.5, 30),
+    ...at(21.5, 45),
     facing: 'down',
     sprite: { type: 'npc', preset: 'guard' },
     interact: () =>
@@ -159,7 +272,7 @@ export function buildObjects(p: Progress): OwObject[] {
   });
   list.push({
     id: 'cat',
-    ...at(11.5, 30),
+    ...at(16.5, 48),
     facing: 'down',
     sprite: { type: 'cat' },
     halfW: 5,
@@ -170,7 +283,7 @@ export function buildObjects(p: Progress): OwObject[] {
   // ---- 中庭 ----
   list.push({
     id: 'girl',
-    ...at(16.5, 20),
+    ...at(37.5, 23),
     facing: 'right',
     sprite: { type: 'npc', preset: 'girl' },
     interact: () =>
@@ -182,7 +295,7 @@ export function buildObjects(p: Progress): OwObject[] {
   });
   list.push({
     id: 'boy',
-    ...at(15, 18),
+    ...at(27.5, 20),
     facing: 'down',
     sprite: { type: 'npc', preset: 'boy' },
     interact: () =>
@@ -194,7 +307,7 @@ export function buildObjects(p: Progress): OwObject[] {
   });
   list.push({
     id: 'save-court',
-    ...at(13.5, 20),
+    ...at(29.5, 42),
     facing: 'down',
     sprite: { type: 'save' },
     halfW: 5,
@@ -204,7 +317,7 @@ export function buildObjects(p: Progress): OwObject[] {
   // 主任：第一幕結束前擋在禮堂門口
   list.push({
     id: 'dean',
-    ...(c[0] ? at(23.5, 15) : at(20, 15)),
+    ...(c[0] ? at(45.5, 45) : at(43, 45)),
     facing: c[0] ? 'left' : 'down',
     sprite: { type: 'npc', preset: 'dean' },
     interact: () =>
@@ -217,7 +330,7 @@ export function buildObjects(p: Progress): OwObject[] {
 
   // 另外兩位法師（沒被選中的那兩位）
   const others = CHARACTERS.filter((ch) => ch.id !== p.character);
-  const spots = [at(26.5, 20), at(32.5, 24)];
+  const spots = [at(46.5, 23), at(58.5, 24)];
   others.forEach((ch, i) => {
     list.push({
       id: `mage-${ch.id}`,
@@ -234,7 +347,7 @@ export function buildObjects(p: Progress): OwObject[] {
   // ---- 三年級教室 ----
   list.push({
     id: 'teacher',
-    ...at(37.5, 16),
+    ...at(36.5, 13),
     facing: 'down',
     sprite: { type: 'npc', preset: 'teacher' },
     interact: () =>
@@ -244,7 +357,7 @@ export function buildObjects(p: Progress): OwObject[] {
   });
   list.push({
     id: 'glasses',
-    ...at(33.5, 18),
+    ...at(33.5, 15),
     facing: 'down',
     sprite: { type: 'npc', preset: 'glasses' },
     interact: () =>
@@ -256,7 +369,7 @@ export function buildObjects(p: Progress): OwObject[] {
   // ---- 實習工廠與選手室 ----
   list.push({
     id: 'junior',
-    ...at(43.5, 16),
+    ...at(5, 6),
     facing: 'up',
     sprite: { type: 'npc', preset: 'junior' },
     interact: () =>
@@ -275,7 +388,7 @@ export function buildObjects(p: Progress): OwObject[] {
   });
   list.push({
     id: 'instructor',
-    ...at(50.5, 17),
+    ...at(13.5, 8),
     facing: 'left',
     sprite: { type: 'npc', preset: 'instructor' },
     interact: () => ({
@@ -296,10 +409,10 @@ export function buildObjects(p: Progress): OwObject[] {
   // ---- 校園支線：4 份關鍵真相線索（收集齊全解鎖隱藏終極奧義與真結局） ----
   const collected = new Set<ClueId>(p.clues ?? []);
   const clueSpots: Record<ClueId, { x: number; y: number }> = {
-    meeting_minutes: at(35.5, 16), // 三年級教室
-    omitted_list: at(11.5, 16),    // 中庭公佈欄旁
-    junior_board: at(46.5, 25),    // 實習工廠下排焊接台旁
-    appeal_stub: at(48.5, 16),     // 選手室零件櫃旁
+    meeting_minutes: at(38.5, 13), // 三年級教室講台旁
+    omitted_list: at(46.5, 20),    // 中庭公佈欄旁
+    junior_board: at(10.5, 24),    // 實習工廠下排焊接台旁
+    appeal_stub: at(14.5, 4),      // 選手室零件櫃旁
   };
   for (const clue of CAMPUS_CLUES) {
     if (collected.has(clue.id)) continue;
@@ -320,11 +433,11 @@ export function buildObjects(p: Progress): OwObject[] {
   // ---- 評審會場：第一幕 ----
   list.push({
     id: 'boss-0',
-    ...at(4.5, 16),
+    ...at(25.5, 30),
     facing: 'down',
     sprite: { type: 'boss', bossIndex: 0, pose: c[0] ? 'kneel' : 'stand' },
     halfW: 9,
-    trigger: c[0] ? undefined : { x0: 1, y0: 19, x1: 6, y1: 22 },
+    trigger: c[0] ? undefined : { x0: 22, y0: 34, x1: 27, y1: 36 },
     interact: () =>
       c[0]
         ? talk('* 失格怒炎安靜地坐著。', '* 桌上散落著評選會議紀錄——終於公開了。')
@@ -338,11 +451,11 @@ export function buildObjects(p: Progress): OwObject[] {
   // ---- 大禮堂：第二幕 ----
   list.push({
     id: 'boss-1',
-    ...(c[1] ? at(24.5, 12) : at(20, 9.2)),
+    ...(c[1] ? at(44.5, 38) : at(43, 36.2)),
     facing: 'down',
     sprite: { type: 'boss', bossIndex: 1, pose: c[1] ? 'kneel' : 'stand' },
     halfW: 12,
-    trigger: c[1] ? undefined : { x0: 18, y0: 10, x1: 21, y1: 12 },
+    trigger: c[1] ? undefined : { x0: 41, y0: 37, x1: 44, y1: 39 },
     interact: () =>
       c[1]
         ? { kind: 'talk', lines: [B('「名單上……明明有我的名字。」'), B('「謝謝你，沒有把我當成雜音。」')] }
@@ -354,7 +467,7 @@ export function buildObjects(p: Progress): OwObject[] {
   });
   list.push({
     id: 'save-hall',
-    ...at(11.5, 12),
+    ...at(38.5, 33),
     facing: 'down',
     sprite: { type: 'save' },
     halfW: 5,
@@ -365,11 +478,11 @@ export function buildObjects(p: Progress): OwObject[] {
   if (c[1]) {
     list.push({
       id: 'boss-2',
-      ...at(20, 4),
+      ...at(43, 30),
       facing: 'down',
       sprite: { type: 'boss', bossIndex: 2, pose: c[2] ? 'kneel' : 'stand' },
       halfW: 9,
-      trigger: c[2] ? undefined : { x0: 15, y0: 5, x1: 24, y1: 7 },
+      trigger: c[2] ? undefined : { x0: 38, y0: 32, x1: 47, y1: 34 },
       interact: () =>
         c[2]
           ? {
@@ -394,20 +507,21 @@ export function buildObjects(p: Progress): OwObject[] {
   return list;
 }
 
-/** 依進度額外擋住的格子（主任守門時，禮堂門口不能通過） */
+/** 依進度額外擋住的格子（主任守門時，活動中心大禮堂的門口不能通過） */
 export function extraBlocked(p: Progress): Array<[number, number]> {
   return p.cleared[0]
     ? []
     : [
-        [19, 13],
-        [20, 13],
-        [19, 14],
-        [20, 14],
+        [42, 43],
+        [43, 43],
+        [42, 44],
+        [43, 44],
       ];
 }
 
 /** 地圖格子本身的調查文字 */
-export function examineTile(ch: string, p: Progress, tx = 0, _ty = 0): Interaction | null {
+export function examineTile(ch: string, p: Progress, tx = 0, ty = 0): Interaction | null {
+  const zone = zoneAt(tx, ty)?.id;
   switch (ch) {
     case 'B':
       return allClear(p)
@@ -419,11 +533,22 @@ export function examineTile(ch: string, p: Progress, tx = 0, _ty = 0): Interacti
       return talk('* 自動販賣機。「結印能量飲」——售完。', '* 投幣口塞著一張紙條：「再拔一獎」。');
     case 'w':
       return talk('* 噴水池。水面映著你結印的雙手。');
-    case 'n':
-      if (tx >= 40) {
-        return talk('* 「臺北市立內湖高工・實習工廠」', '* 內設電子／電機選手室。走廊盡頭傳來焊錫松香的味道。');
-      }
-      return talk('* 「內湖高工・畢業典禮 今日舉行」', '* 下面有人用紅筆寫了一行小字：「再拔一獎」。');
+    case 'n': {
+      const sign = SIGNS[`${tx},${ty}`];
+      return sign ? talk(...sign) : talk('* 告示牌。字被雨水暈開了。');
+    }
+    case 'o':
+      return talk('* 露天舞台的講台。', '* 上面有人用粉筆寫了兩個字：「真相」。');
+    case 'D':
+      return talk('* 司令台。麥克風還架在台上。', '* 旁邊貼著畢業典禮的彩排流程——「頒獎」那一行被畫了好幾個問號。');
+    case 'G':
+      return talk('* 垃圾場。資源回收桶裡露出半張撕破的紙……', '* 仔細一看，是獎狀的影印本。');
+    case 'Y':
+      return talk('* 籃框。籃網破了一個洞。');
+    case 'K':
+      return talk('* 一台車。雨刷上夾著一張傳單：「再拔一獎」。');
+    case 'M':
+      return talk('* 機車停車棚。一整排機車安靜地停著。');
     case 'S':
       return {
         kind: 'solder',
@@ -444,11 +569,16 @@ export function examineTile(ch: string, p: Progress, tx = 0, _ty = 0): Interacti
         ? talk('* 評選會議紀錄攤在桌上。每一頁都蓋著「公開」。')
         : talk('* 長桌上排著寫著「評審」的名牌——上面沒有名字。');
     case 'e':
-      return talk('* 一張課桌。抽屜裡塞滿了考卷。');
+      return zone === 'admin'
+        ? talk('* 校長室的辦公桌。', '* 桌上疊著一大疊公文，每一份都蓋著「合乎規定」。')
+        : talk('* 一張課桌。抽屜裡塞滿了考卷。');
     case 'L':
-      return tx >= 40
-        ? talk('* 零件與工具櫃。貼著「電阻、電容、IC、松香焊錫、三用電表」的標籤。')
-        : talk('* 置物櫃。鎖著。');
+      if (zone === 'contestant' || zone === 'workshop') {
+        return talk('* 零件與工具櫃。貼著「電阻、電容、IC、松香焊錫、三用電表」的標籤。');
+      }
+      if (zone === 'review') return talk('* 檔案櫃。抽屜標籤寫著「評選資料（無記名）」。', '* 鎖著。');
+      if (zone === 'admin') return talk('* 檔案櫃。標籤寫著「申訴案件（已結案）」。', '* 塞得太滿，抽屜關不起來。');
+      return talk('* 置物櫃。鎖著。');
     case 'h':
       return talk('* 禮堂的座椅。椅背上貼著畢業生的名字。');
     case 'T':

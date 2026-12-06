@@ -19,6 +19,7 @@ import {
   buildObjects,
   examineTile,
   extraBlocked,
+  FOUNTAIN,
   isSolidTile,
   MAP_H,
   MAP_W,
@@ -479,8 +480,8 @@ export function Overworld({
       const sh = Math.floor(now / 260) % 4;
       g.fillStyle = '#a8dcff';
       for (let i = 0; i < 5; i++) {
-        const fx = 18 * TILE + 6 + ((i * 11 + sh * 7) % 50);
-        const fy = 18 * TILE + 5 + ((i * 5 + sh * 3) % 14);
+        const fx = FOUNTAIN.tx * TILE + 6 + ((i * 11 + sh * 7) % 50);
+        const fy = FOUNTAIN.ty * TILE + 5 + ((i * 5 + sh * 3) % 14);
         g.fillRect(fx - camX, fy - camY, 2, 1);
       }
 

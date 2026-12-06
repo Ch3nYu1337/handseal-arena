@@ -1,5 +1,5 @@
 import { BOSSES } from '../data/grimoire';
-import { areaAt, START_POS, TILE, type Dir } from './mapData';
+import { areaAt, isSolidTile, MAP_VERSION, START_POS, TILE, type Dir } from './mapData';
 
 /** 冒險模式的進度：存檔點存檔、打倒首領時自動存檔 */
 export interface AdventureState {
@@ -8,6 +8,8 @@ export interface AdventureState {
   dir: Dir;
   cleared: boolean[];
   savedAt?: number;
+  /** 存檔時的地圖版本 */
+  map?: number;
 }
 
 const KEY = 'handseal-adventure-v1';
@@ -23,10 +25,13 @@ export function loadAdventure(): AdventureState | null {
     const s = JSON.parse(raw) as Partial<AdventureState>;
     if (typeof s.x !== 'number' || typeof s.y !== 'number' || !Array.isArray(s.cleared)) return null;
     const dir: Dir = s.dir === 'up' || s.dir === 'left' || s.dir === 'right' ? s.dir : 'down';
+    // 地圖改版過（或位置卡在牆裡）：保留進度，人送回校門口
+    const stale = s.map !== MAP_VERSION || isSolidTile(Math.floor(s.x / TILE), Math.floor((s.y - 2) / TILE));
     return {
-      x: s.x,
-      y: s.y,
-      dir,
+      x: stale ? START_POS.x : s.x,
+      y: stale ? START_POS.y : s.y,
+      dir: stale ? START_POS.dir : dir,
+      map: MAP_VERSION,
       cleared: BOSSES.map((_, i) => Boolean(s.cleared?.[i])),
       savedAt: typeof s.savedAt === 'number' ? s.savedAt : undefined,
     };
@@ -37,7 +42,7 @@ export function loadAdventure(): AdventureState | null {
 
 export function saveAdventure(s: AdventureState) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...s, savedAt: Date.now() }));
+    localStorage.setItem(KEY, JSON.stringify({ ...s, map: MAP_VERSION, savedAt: Date.now() }));
   } catch {
     // 無痕模式等寫不進去就算了
   }

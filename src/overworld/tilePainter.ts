@@ -1,5 +1,5 @@
 import { bayer, ctx2d, disc, dither, line, makeCanvas, pixelText, rect, type Ctx } from '../ui/pixelCanvas';
-import { MAP_H, MAP_ROWS, MAP_W, TILE, tileAt } from './mapData';
+import { AMPHITHEATER, MAP_H, MAP_LABELS, MAP_ROWS, MAP_W, TILE, tileAt, zoneAt, type MapLabel } from './mapData';
 
 /**
  * 地圖美術（程式繪製的 16×16 像素磚）：
@@ -66,6 +66,31 @@ const C = {
 
 const isWallish = (ch: string) => ch === '#' || ch === 'W' || ch === ' ';
 
+/** 物件格底下的地面：看四周最多的是哪種地面（中庭的樹在石磚上、草地上的樹在草上） */
+const GROUND_CHARS = new Set([',', '.', '=', '-', 'c', 's', 'P', 'J', 'Q']);
+
+function neighbourGround(tx: number, ty: number, fallback: string): string {
+  const count = new Map<string, number>();
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      const ch = tileAt(tx + dx, ty + dy);
+      if (GROUND_CHARS.has(ch)) count.set(ch, (count.get(ch) ?? 0) + 1);
+    }
+  }
+  let best = fallback;
+  let n = 0;
+  for (const [ch, k] of count) {
+    if (k > n) {
+      best = ch;
+      n = k;
+    }
+  }
+  return best;
+}
+
+const isStreet = (tx: number, ty: number) => zoneAt(tx, ty)?.id === 'street';
+
 /** 這格底下應該鋪什麼地面（物件格也要有地面） */
 function groundOf(ch: string, tx: number, ty: number): string {
   switch (ch) {
@@ -74,7 +99,9 @@ function groundOf(ch: string, tx: number, ty: number): string {
     case 'B':
     case 'V':
     case 'f':
-      return ',';
+    case 'D':
+    case 'G':
+      return neighbourGround(tx, ty, ',');
     case 'h':
       return '=';
     case 't':
@@ -82,18 +109,25 @@ function groundOf(ch: string, tx: number, ty: number): string {
     case 'e':
     case 'S':
     case 'u':
-      return '-';
+      return neighbourGround(tx, ty, '-');
+    case 'Y':
+      return 'J';
+    case 'K':
+      return 'P';
+    case 'M':
     case 'g':
     case 'n':
     case 'k':
     case 'F':
-      return ty >= 29 ? 'walk' : '.';
+      return isStreet(tx, ty) ? 'walk' : '.';
     case 'w':
       return '.';
-    case 'd':
-      return ty <= 14 ? 'door-hall' : tx === 39 || (tx >= 40 && ty <= 20) ? 'door-workshop' : 'door-side';
+    case 'd': {
+      const z = zoneAt(tx, ty)?.id;
+      return z === 'hall' ? 'door-hall' : z === 'contestant' || z === 'workshop' ? 'door-workshop' : 'door-side';
+    }
     case '.':
-      return ty >= 29 ? 'walk' : '.';
+      return isStreet(tx, ty) ? 'walk' : '.';
     default:
       return ch;
   }
@@ -158,15 +192,16 @@ function paintGroundTile(g: Ctx, kind: string, tx: number, ty: number) {
       break;
     }
     case '-': {
-      if (tx >= 40) {
-        const esd = ty <= 18;
+      const z = zoneAt(tx, ty)?.id;
+      if (z === 'contestant' || z === 'workshop') {
+        const esd = z === 'contestant';
         rect(g, x, y, T, T, esd ? '#8ca0a6' : '#96a0aa');
         const joint = esd ? '#73878e' : '#7b858f';
         rect(g, x, y, T, 1, joint);
         rect(g, x, y, 1, T, joint);
         rect(g, x, y + 8, T, 1, joint);
         rect(g, x + 8, y, 1, T, joint);
-      } else if (tx >= 30) {
+      } else if (z === 'class') {
         rect(g, x, y, T, T, C.classFloor);
         for (let r = 0; r < 4; r++) rect(g, x, y + r * 4, T, 1, '#9a6e42');
       } else {
@@ -181,9 +216,9 @@ function paintGroundTile(g: Ctx, kind: string, tx: number, ty: number) {
     case 'r': {
       rect(g, x, y, T, T, C.road);
       dither(g, x, y, T, T, C.roadLight, 0.18);
-      if (ty === 32 && (tx < 17 || tx > 22) && tx % 2 === 0) rect(g, x + 2, y + 7, 12, 2, C.lane);
+      if (ty === 50 && (tx < 22 || tx > 28) && tx % 2 === 0) rect(g, x + 2, y + 7, 12, 2, C.lane);
       // 校門前的斑馬線
-      if (tx >= 17 && tx <= 22) {
+      if (tx >= 22 && tx <= 28) {
         for (let k = 0; k < 4; k++) rect(g, x + 1 + k * 4, y, 2, T, '#e6e6ea');
       }
       break;
@@ -191,10 +226,10 @@ function paintGroundTile(g: Ctx, kind: string, tx: number, ty: number) {
     case 'door-hall': {
       rect(g, x, y, T, T, C.wood);
       for (let r = 0; r < 4; r++) rect(g, x, y + r * 4, T, 1, C.woodSeam);
-      if (ty === 14) {
+      if (tileAt(tx, ty - 1) === 'd') {
         // 敞開的禮堂大門
         rect(g, x, y, T, 10, '#1a1420');
-        rect(g, tx === 19 ? x : x + 12, y, 4, 12, C.woodSeam);
+        rect(g, tileAt(tx - 1, ty) !== 'd' ? x : x + 12, y, 4, 12, C.woodSeam);
       }
       break;
     }
@@ -210,6 +245,85 @@ function paintGroundTile(g: Ctx, kind: string, tx: number, ty: number) {
       rect(g, x, y, T, 1, '#58626e');
       rect(g, x, y + T - 1, T, 1, '#58626e');
       rect(g, x + 2, y + 7, 12, 2, '#d4a62a');
+      break;
+    }
+    case 'R': {
+      // 平屋頂：水泥地面 + 女兒牆 + 冷氣室外機
+      rect(g, x, y, T, T, '#8f8c97');
+      dither(g, x, y, T, T, '#7f7c88', 0.14);
+      if (tileAt(tx, ty - 1) !== 'R') rect(g, x, y, T, 3, '#b8b5c0');
+      if (tileAt(tx - 1, ty) !== 'R') rect(g, x, y, 3, T, '#a8a5b0');
+      if (tileAt(tx + 1, ty) !== 'R') rect(g, x + T - 3, y, 3, T, '#6e6b78');
+      if (tileAt(tx, ty + 1) !== 'R') rect(g, x, y + T - 3, T, 3, '#5e5b68');
+      const v = hash(tx, ty, 41);
+      if (v < 0.035) {
+        rect(g, x + 3, y + 4, 10, 8, '#5e5b68');
+        rect(g, x + 3, y + 3, 10, 8, '#d8d6de');
+        disc(g, x + 8, y + 7, 3, '#7f7c88');
+        rect(g, x + 7, y + 6, 2, 2, '#4a4754');
+      } else if (v < 0.06) {
+        rect(g, x + 5, y + 5, 6, 6, '#6e6b78');
+        rect(g, x + 6, y + 6, 4, 4, '#3a3744');
+      }
+      break;
+    }
+    case 'Q': {
+      // PU 跑道
+      rect(g, x, y, T, T, '#b4553c');
+      dither(g, x, y, T, T, '#9a4430', 0.16);
+      const n = (dx: number, dy: number) => tileAt(tx + dx, ty + dy) === 'Q';
+      if (!n(0, -1)) rect(g, x, y, T, 1, '#f4ead6');
+      if (!n(0, 1)) rect(g, x, y + T - 1, T, 1, '#f4ead6');
+      if (!n(-1, 0)) rect(g, x, y, 1, T, '#f4ead6');
+      if (!n(1, 0)) rect(g, x + T - 1, y, 1, T, '#f4ead6');
+      break;
+    }
+    case 'J': {
+      // 籃球場：藍綠色地面 + 白線
+      rect(g, x, y, T, T, '#3d7a86');
+      dither(g, x, y, T, T, '#356a75', 0.1);
+      const isCourt = (dx: number, dy: number) => {
+        const c2 = tileAt(tx + dx, ty + dy);
+        return c2 === 'J' || c2 === 'Y';
+      };
+      if (!isCourt(0, -1)) rect(g, x, y, T, 1, '#f4f4f0');
+      if (!isCourt(0, 1)) rect(g, x, y + T - 1, T, 1, '#f4f4f0');
+      if (!isCourt(-1, 0)) rect(g, x, y, 1, T, '#f4f4f0');
+      if (!isCourt(1, 0)) rect(g, x + T - 1, y, 1, T, '#f4f4f0');
+      // 兩個半場的分界、中線
+      if (tx === 58) rect(g, x, y, 1, T, '#f4f4f0');
+      if (ty === 41) rect(g, x, y + T - 1, T, 1, '#f4f4f0');
+      break;
+    }
+    case 'P': {
+      // 停車場柏油 + 停車格白線（上下兩排停車格，中間是車道）
+      rect(g, x, y, T, T, C.road);
+      dither(g, x, y, T, T, C.roadLight, 0.14);
+      const lane = ty === 40 || ty === 41 || ty === 42 || ty === 43;
+      if (!lane && tx % 2 === 0) rect(g, x, y, 1, T, '#e6e6ea');
+      if (ty === 39 || ty === 44) rect(g, x, ty === 39 ? y + T - 1 : y, T, 1, '#e6e6ea');
+      if (ty === 41 && tx % 3 === 0) rect(g, x + 2, y + T - 1, 9, 2, C.lane);
+      break;
+    }
+    case 'Z': {
+      // 樓梯
+      rect(g, x, y, T, T, '#b9b2a2');
+      for (let r = 0; r < 4; r++) {
+        rect(g, x, y + r * 4, T, 1, '#8a8274');
+        rect(g, x, y + r * 4 + 1, T, 1, '#d6cfbf');
+      }
+      if (tileAt(tx - 1, ty) !== 'Z') rect(g, x, y, 2, T, '#6e6658');
+      if (tileAt(tx + 1, ty) !== 'Z') rect(g, x + T - 2, y, 2, T, '#6e6658');
+      break;
+    }
+    case 'o': {
+      // 露天舞台講台（橄欖綠石塊）
+      rect(g, x, y, T, T, '#7f7d34');
+      dither(g, x, y, T, T, '#6a6828', 0.2);
+      if (tileAt(tx, ty - 1) !== 'o') rect(g, x, y, T, 2, '#a8a650');
+      if (tileAt(tx, ty + 1) !== 'o') rect(g, x, y + T - 3, T, 3, '#4f4d1c');
+      if (tileAt(tx - 1, ty) !== 'o') rect(g, x, y, 1, T, '#4f4d1c');
+      if (tileAt(tx + 1, ty) !== 'o') rect(g, x + T - 1, y, 1, T, '#4f4d1c');
       break;
     }
     case 'H': {
@@ -247,11 +361,17 @@ function paintGroundTile(g: Ctx, kind: string, tx: number, ty: number) {
   }
 }
 
+const INTERIOR_BELOW = new Set(['-', '=', 's', 'c', 'e', 't', 'S', 'L', 'u', 'h', 'd']);
+
 function paintWallFace(g: Ctx, tx: number, ty: number) {
   const x = tx * TILE;
   const y = ty * TILE;
   const T = TILE;
-  if (ty === 2) {
+  const zone = zoneAt(tx, ty);
+  const below = tileAt(tx, ty + 1);
+  const rel = zone ? tx - zone.x0 : 0;
+  const interior = INTERIOR_BELOW.has(below) && zoneAt(tx, ty + 1)?.id === zone?.id;
+  if (below === 's' || (interior && zone?.id === 'hall')) {
     // 禮堂舞台背幕：紅色布幕 + 金色垂飾
     rect(g, x, y, T, T, C.curtain);
     for (let i = 0; i < 4; i++) {
@@ -263,51 +383,45 @@ function paintWallFace(g: Ctx, tx: number, ty: number) {
     rect(g, x + 10, y + 3, 2, 2, C.gold);
     return;
   }
-  const interiorReview = ty === 14 && tx >= 1 && tx <= 8;
-  const interiorClass = ty === 14 && tx >= 31 && tx <= 38;
-  const interiorContestant = ty === 14 && tx >= 40 && tx <= 54;
-  const interiorWorkshop = ty === 20 && tx >= 40 && tx <= 54;
-  if (interiorReview) {
+  if (interior && zone?.id === 'review') {
+    // 評審會場（第一會議室）：海報 + 名牌
     rect(g, x, y, T, T, '#cfc6b8');
     rect(g, x, y + T - 3, T, 3, '#7a6a58');
-    if (tx === 2 || tx === 7) {
+    if (rel === 2 || rel === 6) {
       rect(g, x + 3, y + 3, 10, 8, '#6e4526');
       rect(g, x + 4, y + 4, 8, 6, '#f4ead6');
       rect(g, x + 6, y + 6, 4, 1, '#b3261e');
     }
-    if (tx === 4 || tx === 5) {
-      // 「評審會場」名牌
-      rect(g, x, y + 4, T, 7, '#2b3a67');
-    }
+    if (rel === 4) rect(g, x, y + 4, T, 7, '#2b3a67');
     return;
   }
-  if (interiorClass) {
+  if (interior && zone?.id === 'class') {
     rect(g, x, y, T, T, '#e2d8c0');
     rect(g, x, y + T - 3, T, 3, '#8a6a48');
-    if (tx >= 32 && tx <= 37) {
+    if (rel >= 3 && rel <= 9) {
       // 黑板
       rect(g, x, y + 2, T, 10, '#2f4f3f');
       rect(g, x, y + 12, T, 1, '#8a6a48');
       if (hash(tx, ty, 3) < 0.7) line(g, x + 2, y + 5 + Math.floor(hash(tx, ty, 4) * 3), x + 12, y + 6, '#e8efe8');
-      if (tx === 35) rect(g, x + 4, y + 8, 6, 1, '#e8efe8');
+      if (rel === 6) rect(g, x + 4, y + 8, 6, 1, '#e8efe8');
     }
     return;
   }
-  if (interiorContestant) {
+  if (interior && zone?.id === 'contestant') {
     rect(g, x, y, T, T, '#d4dde4');
     rect(g, x, y + T - 3, T, 3, '#526273');
-    if (tx >= 45 && tx <= 49) {
+    if (rel >= 6 && rel <= 10) {
       // 選手室白板 / 電路圖與題目進度表
       rect(g, x, y + 2, T, 10, '#f4f6f8');
       rect(g, x, y + 12, T, 1, '#526273');
-      if (tx === 46) {
+      if (rel === 7) {
         rect(g, x + 2, y + 4, 11, 1, '#2b5f8f');
         rect(g, x + 3, y + 7, 8, 1, '#2e8b57');
-      } else if (tx === 48) {
+      } else if (rel === 9) {
         rect(g, x + 2, y + 5, 10, 1, '#c8312a');
         rect(g, x + 4, y + 8, 9, 1, '#2b5f8f');
       }
-    } else if (tx === 41 || tx === 53) {
+    } else if (rel === 4 || rel === 12) {
       // 安全規範海報
       rect(g, x + 3, y + 3, 10, 8, '#2b3a67');
       rect(g, x + 4, y + 4, 8, 6, '#ffe11a');
@@ -315,14 +429,25 @@ function paintWallFace(g: Ctx, tx: number, ty: number) {
     }
     return;
   }
-  if (interiorWorkshop) {
+  if (interior && zone?.id === 'workshop') {
     rect(g, x, y, T, T, '#cfd8e0');
     rect(g, x, y + T - 3, T, 3, '#526273');
     // 選手室觀察窗
-    if ((tx >= 42 && tx <= 44) || (tx >= 50 && tx <= 52)) {
+    if ((rel >= 2 && rel <= 4) || (rel >= 13 && rel <= 14)) {
       rect(g, x, y + 2, T, 10, '#3a4654');
       rect(g, x + 1, y + 3, T - 2, 8, C.glass);
       rect(g, x + 2, y + 4, 4, 2, C.glassLight);
+    }
+    return;
+  }
+  if (interior && zone?.id === 'admin') {
+    // 行政大樓辦公室：淺灰牆 + 相框
+    rect(g, x, y, T, T, '#d8dce2');
+    rect(g, x, y + T - 3, T, 3, '#6e7682');
+    if (tx === 34) {
+      rect(g, x + 3, y + 2, 10, 9, '#8a6a48');
+      rect(g, x + 4, y + 3, 8, 7, '#a8c8e8');
+      rect(g, x + 6, y + 5, 4, 3, '#3e7f3a');
     }
     return;
   }
@@ -354,6 +479,65 @@ function paintFountain(g: Ctx, tx0: number, ty0: number) {
   rect(g, cx - 1, y + 2, 2, 5, C.waterLight);
 }
 
+/** 中庭露天舞台：西側講台、往東展開的半圓形看台（一圈一圈的台階） */
+function paintAmphitheater(g: Ctx) {
+  const { cx, cy, r } = AMPHITHEATER;
+  const tiers = ['#d98a4a', '#e8b878', '#7fb3d8', '#cfc8b8', '#e8b878', '#d98a4a'];
+  for (let py = cy - r; py <= cy + r; py++) {
+    for (let px = cx; px <= cx + r; px++) {
+      const ch = tileAt(Math.floor(px / TILE), Math.floor(py / TILE));
+      if (ch !== '.') continue;
+      const d = Math.hypot(px - cx + 0.5, py - cy + 0.5);
+      if (d < 18 || d > r) continue;
+      const band = Math.floor((d - 18) / 13);
+      const inBand = (d - 18) % 13;
+      g.fillStyle = inBand < 1.2 ? '#6e5a3e' : tiers[band % tiers.length];
+      g.fillRect(px, py, 1, 1);
+    }
+  }
+}
+
+function paintLabel(g: Ctx, l: MapLabel) {
+  switch (l.kind) {
+    case 'roof':
+      pixelText(g, l.text, l.x + 2, l.y + 2, '#5e5b68', 24, 'center');
+      pixelText(g, l.text, l.x, l.y, '#f4ead6', 24, 'center');
+      break;
+    case 'roofV':
+      [...l.text].forEach((ch, i) => {
+        pixelText(g, ch, l.x + 2, l.y + i * 36 + 2, '#5e5b68', 24, 'center');
+        pixelText(g, ch, l.x, l.y + i * 36, '#f4ead6', 24, 'center');
+      });
+      break;
+    case 'groundV':
+      // 操場中央的白色大字（像用石灰畫在草地上）
+      [...l.text].forEach((ch, i) => {
+        pixelText(g, ch, l.x + 1, l.y + i * 64 + 1, '#2f6a2f', 24, 'center');
+        pixelText(g, ch, l.x, l.y + i * 64, '#e8f0d8', 24, 'center');
+      });
+      break;
+    case 'ground':
+      pixelText(g, l.text, l.x, l.y, '#c8c8d0', 12, 'center');
+      break;
+    case 'banner':
+      rect(g, l.x - 30, l.y, 60, 13, '#f4ead6');
+      rect(g, l.x - 30, l.y, 60, 1, C.gold);
+      rect(g, l.x - 30, l.y + 12, 60, 1, C.gold);
+      pixelText(g, l.text, l.x, l.y, '#7c1a20', 12, 'center');
+      break;
+    case 'plate':
+    case 'plateBlue': {
+      const blue = l.kind === 'plateBlue';
+      const w = l.text.length * 12 + 8;
+      rect(g, l.x - w / 2, l.y, w, 13, blue ? '#2b4a6f' : '#1f2b3d');
+      rect(g, l.x - w / 2, l.y, w, 1, blue ? '#9fd8ff' : C.gold);
+      rect(g, l.x - w / 2, l.y + 12, w, 1, blue ? '#9fd8ff' : C.gold);
+      pixelText(g, l.text, l.x, l.y, blue ? '#ffffff' : '#ffe8a0', 12, 'center');
+      break;
+    }
+  }
+}
+
 export function paintGround(): HTMLCanvasElement {
   const c = makeCanvas(MAP_W * TILE, MAP_H * TILE);
   const g = ctx2d(c);
@@ -383,24 +567,8 @@ export function paintGround(): HTMLCanvasElement {
       }
     }
   }
-  // 舞台背幕上的「畢業典禮」橫幅
-  const bx = 20 * TILE;
-  rect(g, bx - 30, 2 * TILE + 3, 60, 13, '#f4ead6');
-  rect(g, bx - 30, 2 * TILE + 3, 60, 1, C.gold);
-  rect(g, bx - 30, 2 * TILE + 15, 60, 1, C.gold);
-  pixelText(g, '畢業典禮', bx, 2 * TILE + 3, '#7c1a20', 12, 'center');
-
-  // 實習工廠外牆門牌與內部選手室門牌
-  const wx = 48 * TILE;
-  rect(g, wx - 28, 26 * TILE + 2, 56, 13, '#1f2b3d');
-  rect(g, wx - 28, 26 * TILE + 2, 56, 1, C.gold);
-  rect(g, wx - 28, 26 * TILE + 14, 56, 1, C.gold);
-  pixelText(g, '實習工廠', wx, 26 * TILE + 2, '#ffe8a0', 12, 'center');
-
-  rect(g, wx - 22, 19 * TILE + 2, 44, 13, '#2b4a6f');
-  rect(g, wx - 22, 19 * TILE + 2, 44, 1, '#9fd8ff');
-  rect(g, wx - 22, 19 * TILE + 14, 44, 1, '#9fd8ff');
-  pixelText(g, '選手室', wx, 19 * TILE + 2, '#ffffff', 12, 'center');
+  paintAmphitheater(g);
+  for (const label of MAP_LABELS) paintLabel(g, label);
   return c;
 }
 
@@ -644,6 +812,89 @@ function boothCanvas() {
   });
 }
 
+/** 籃框（面向球場內側） */
+function hoopCanvas(facingDown: boolean) {
+  return cached(`hoop${facingDown ? 'D' : 'U'}`, 16, 38, (g) => {
+    rect(g, 7, 8, 2, 30, '#3a3a46');
+    rect(g, 1, facingDown ? 2 : 6, 14, 10, OUT);
+    rect(g, 2, facingDown ? 3 : 7, 12, 8, '#f4f4f0');
+    rect(g, 5, facingDown ? 5 : 9, 6, 4, '#c8312a');
+    rect(g, 4, facingDown ? 13 : 1, 8, 2, '#ff7f27');
+    rect(g, 5, facingDown ? 15 : 3, 6, 3, '#d8d8e0');
+  });
+}
+
+const CAR_COLORS = ['#c8312a', '#2b5f8f', '#e8e8ee', '#3a3a46', '#d4a62a'];
+
+/** 停車場的汽車（俯視，1×2 格） */
+function carCanvas(color: number) {
+  return cached(`car${color}`, 16, 36, (g) => {
+    const body = CAR_COLORS[color % CAR_COLORS.length];
+    rect(g, 1, 2, 14, 32, OUT);
+    rect(g, 2, 3, 12, 30, body);
+    rect(g, 3, 8, 10, 6, '#2a3a4e');
+    rect(g, 4, 9, 4, 2, '#6a9ccc');
+    rect(g, 3, 24, 10, 5, '#2a3a4e');
+    rect(g, 3, 15, 10, 8, body);
+    dither(g, 3, 15, 10, 8, '#000000', 0.08);
+    rect(g, 3, 3, 3, 2, '#ffe8a0');
+    rect(g, 10, 3, 3, 2, '#ffe8a0');
+    rect(g, 3, 31, 3, 1, '#b3261e');
+    rect(g, 10, 31, 3, 1, '#b3261e');
+  });
+}
+
+/** 司令台（2×4 格，面向操場） */
+function standCanvas() {
+  return cached('stand', 32, 84, (g) => {
+    // 屋頂
+    rect(g, 0, 0, 32, 20, OUT);
+    rect(g, 1, 1, 30, 18, '#a8262c');
+    for (let yy = 4; yy < 18; yy += 4) rect(g, 1, yy, 30, 1, '#7c1a20');
+    rect(g, 3, 3, 26, 14, '#7c1a20');
+    // 柱子 + 平台
+    rect(g, 2, 20, 3, 48, '#cfc8b8');
+    rect(g, 27, 20, 3, 48, '#cfc8b8');
+    rect(g, 0, 50, 32, 34, OUT);
+    rect(g, 1, 51, 30, 32, '#bdb4a3');
+    rect(g, 1, 51, 30, 2, '#d6cfbf');
+    for (let yy = 58; yy < 82; yy += 6) rect(g, 1, yy, 30, 1, '#857d6f');
+    // 講桌 + 麥克風
+    rect(g, 10, 36, 12, 14, '#6e4526');
+    rect(g, 11, 37, 10, 4, '#9a6538');
+    rect(g, 15, 30, 1, 7, '#3a3a46');
+    rect(g, 14, 28, 3, 3, '#1a1420');
+    pixelText(g, '司令', 16, 3, '#ffe8a0', 12, 'center');
+  });
+}
+
+/** 垃圾場的回收桶 */
+function binCanvas(left: boolean) {
+  return cached(`bin${left ? 'L' : 'R'}`, 16, 24, (g) => {
+    rect(g, 2, 4, 12, 20, OUT);
+    rect(g, 3, 5, 10, 18, left ? '#2e8b57' : '#2b5f8f');
+    rect(g, 2, 3, 12, 3, left ? '#3fae70' : '#3f7fbf');
+    rect(g, 5, 10, 6, 6, '#f4f0e0');
+    rect(g, 6, 12, 4, 1, left ? '#2e8b57' : '#2b5f8f');
+    if (left) rect(g, 9, 1, 5, 3, '#f4ead6');
+  });
+}
+
+/** 機車停車棚：屋簷下一台機車 */
+function scooterCanvas(alt: boolean) {
+  return cached(`scooter${alt ? 'A' : 'B'}`, 16, 30, (g) => {
+    rect(g, 0, 0, 16, 4, OUT);
+    rect(g, 0, 1, 16, 2, '#5e7a96');
+    rect(g, 0, 4, 1, 26, '#3a3a46');
+    rect(g, 6, 10, 4, 18, OUT);
+    rect(g, 7, 11, 2, 16, alt ? '#c8312a' : '#e8e8ee');
+    rect(g, 5, 14, 6, 7, alt ? '#c8312a' : '#e8e8ee');
+    rect(g, 4, 10, 8, 2, '#3a3a46');
+    rect(g, 7, 26, 2, 4, '#1a1420');
+    rect(g, 7, 8, 2, 2, '#1a1420');
+  });
+}
+
 function bannerCanvas() {
   return cached('gate-banner', 112, 14, (g) => {
     rect(g, 0, 0, 112, 14, OUT);
@@ -674,7 +925,7 @@ export function buildProps(): Prop[] {
           add(bulletinCanvas(tileAt(tx - 1, ty) !== 'B'), tx, ty, 0, -12);
           break;
         case 'L':
-          add(lockerCanvas(tx < 10), tx, ty, 0, -12);
+          add(lockerCanvas(zoneAt(tx, ty)?.id === 'review' || zoneAt(tx, ty)?.id === 'admin'), tx, ty, 0, -12);
           break;
         case 'b':
           add(benchCanvas(tileAt(tx - 1, ty) !== 'b'), tx, ty, 0, 0);
@@ -706,12 +957,27 @@ export function buildProps(): Prop[] {
         case 'k':
           if (tileAt(tx - 1, ty) !== 'k' && tileAt(tx, ty - 1) !== 'k') add(boothCanvas(), tx, ty, 0, -18, 31);
           break;
+        case 'Y':
+          add(hoopCanvas(tileAt(tx, ty + 1) !== 'J'), tx, ty, 0, -22);
+          break;
+        case 'K':
+          if (tileAt(tx, ty - 1) !== 'K') add(carCanvas(Math.floor(hash(tx, ty, 5) * CAR_COLORS.length)), tx, ty, 0, -4, 31);
+          break;
+        case 'D':
+          if (tileAt(tx - 1, ty) !== 'D' && tileAt(tx, ty - 1) !== 'D') add(standCanvas(), tx, ty, 0, -20, 63);
+          break;
+        case 'G':
+          add(binCanvas(tileAt(tx - 1, ty) !== 'G'), tx, ty, 0, -8);
+          break;
+        case 'M':
+          add(scooterCanvas(tx % 2 === 0), tx, ty, 0, -14);
+          break;
         default:
           break;
       }
     }
   }
   // 校門上的「畢業快樂」布條
-  props.push({ canvas: bannerCanvas(), x: 16 * TILE + 8, y: 28 * TILE - 24, sortY: 28 * TILE + 16 });
+  props.push({ canvas: bannerCanvas(), x: 22 * TILE, y: 46 * TILE - 24, sortY: 46 * TILE + 16 });
   return props;
 }
