@@ -3,7 +3,7 @@ import { BOSSES, REQUIRED_SEALS_TO_CAST, SEALS, resolveSpell } from './data/grim
 import { BattleEngine } from './engine/battleEngine';
 import { VoiceChantEngine } from './audio/voiceEngine';
 import { BootScreen } from './components/hud/BootScreen';
-import { MicCaption, VoiceCastBanner, VoiceKeyword } from './components/hud/VoiceFeedback';
+import { MicCaption, VoiceCastBanner, VoiceKeyword, VoiceStatus } from './components/hud/VoiceFeedback';
 import { loadQuality, nextQuality, QUALITY_LABEL, saveQuality, type QualityPref } from './three/quality';
 import { isEmbedPermissionError, mediaBlockedByEmbed } from './ui/mediaAccess';
 import { spellSynth } from './audio/spellSynth';
@@ -1443,7 +1443,28 @@ export default function App() {
             setScene('select');
           }}
           onPrologue={() => setPrologueOpen(true)}
-        />
+                  settings={{
+            qualityLabel: QUALITY_LABEL[quality],
+            onCycleQuality: () => {
+              const next = nextQuality(quality);
+              setQuality(next);
+              saveQuality(next);
+            },
+            musicOn,
+            onToggleMusic: toggleMusic,
+            muted,
+            onToggleMute: toggleMute,
+            reduceMotion,
+            onToggleReduceMotion: toggleReduceMotion,
+            uiScale,
+            onCycleUiScale: cycleUiScale,
+            micActive: voice.active,
+            speechActive: voice.speechActive,
+            micError: voice.error,
+            lastTranscript: voice.lastTranscript,
+            onToggleMic: toggleMic,
+          }}
+/>
       )}
 
       {scene === 'select' && (
@@ -2156,6 +2177,13 @@ export default function App() {
       </div>
 
       <MicCaption voice={voice} offset={scene === 'battle' && battle.phase === 'fighting'} />
+      <VoiceStatus
+        voice={voice}
+        onRetry={() => {
+          voiceEngineRef.current?.stop();
+          window.setTimeout(() => void voiceEngineRef.current?.start(), 200);
+        }}
+      />
 
       {embedNotice && (
         <div className={`ut-box embed-banner${scene === 'battle' ? ' is-battle' : ''}`} role="status">

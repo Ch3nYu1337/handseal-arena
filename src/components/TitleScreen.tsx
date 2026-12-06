@@ -104,6 +104,24 @@ interface TitleScreenProps {
   onMultiplayer: () => void;
   onSelectCharacter: () => void;
   onPrologue: () => void;
+  /** 主畫面的設定 */
+  settings: {
+    qualityLabel: string;
+    onCycleQuality: () => void;
+    musicOn: boolean;
+    onToggleMusic: () => void;
+    muted: boolean;
+    onToggleMute: () => void;
+    reduceMotion: boolean;
+    onToggleReduceMotion: () => void;
+    uiScale: number;
+    onCycleUiScale: () => void;
+    micActive: boolean;
+    speechActive: boolean;
+    micError: string | null;
+    lastTranscript: string;
+    onToggleMic: () => void;
+  };
 }
 
 /** 主畫面：冒險 / 自由挑戰 / 無盡挑戰 / 多人 / 選角 / 序章；右邊是目前法師在跳舞 */
@@ -118,8 +136,10 @@ export function TitleScreen({
   onMultiplayer,
   onSelectCharacter,
   onPrologue,
+  settings,
 }: TitleScreenProps) {
   const [sel, setSel] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmSel, setConfirmSel] = useState(1);
   const ch = getCharacter(characterId);
@@ -139,6 +159,7 @@ export function TitleScreen({
     },
     { key: 'multi', label: '多人共鬥', sub: '最多 4 人', run: onMultiplayer },
     { key: 'char', label: '選擇法師', sub: ch.nameZh, run: onSelectCharacter },
+    { key: 'settings', label: '設定', sub: '畫質・聲音・麥克風', run: () => setSettingsOpen(true) },
     { key: 'prologue', label: '重看序章', run: onPrologue },
   ];
 
@@ -181,6 +202,64 @@ export function TitleScreen({
 
         <p className="title-hint">↑↓ 選擇・Z / Enter 確定</p>
       </div>
+
+      {settingsOpen && (
+        <div className="title-settings" role="dialog" aria-modal="true" aria-label="設定">
+          <div className="ut-box title-settings-panel">
+            <h2 className="title-settings-title">* 設定</h2>
+            <ul className="title-settings-list">
+              <li>
+                <span>畫質</span>
+                <button type="button" className="hud-btn sm" onClick={settings.onCycleQuality}>
+                  {settings.qualityLabel}
+                </button>
+              </li>
+              <li>
+                <span>音效</span>
+                <button type="button" className="hud-btn sm" onClick={settings.onToggleMute}>
+                  {settings.muted ? '關閉' : '開啟'}
+                </button>
+              </li>
+              <li>
+                <span>背景音樂</span>
+                <button type="button" className="hud-btn sm" onClick={settings.onToggleMusic}>
+                  {settings.musicOn ? '開啟' : '關閉'}
+                </button>
+              </li>
+              <li>
+                <span>減少動態</span>
+                <button type="button" className="hud-btn sm" onClick={settings.onToggleReduceMotion}>
+                  {settings.reduceMotion ? '開啟' : '關閉'}
+                </button>
+              </li>
+              <li>
+                <span>介面縮放</span>
+                <button type="button" className="hud-btn sm" onClick={settings.onCycleUiScale}>
+                  {Math.round(settings.uiScale * 100)}%
+                </button>
+              </li>
+              <li>
+                <span>麥克風</span>
+                <button type="button" className="hud-btn sm" onClick={settings.onToggleMic}>
+                  {settings.micActive ? '關閉' : '開啟'}
+                </button>
+              </li>
+            </ul>
+            <p className="title-settings-note">
+              {settings.micError
+                ? `* ${settings.micError}`
+                : settings.micActive
+                  ? settings.speechActive
+                    ? `* 語音辨識中${settings.lastTranscript ? `：${settings.lastTranscript}` : '，說「火、水、雷」試試看'}`
+                    : '* 麥克風已開，但語音辨識沒啟動（需要 Chrome／Edge 與網路）'
+                  : '* 麥克風關閉。開啟後可以說「火、水、雷」結印、說「發射」放招。'}
+            </p>
+            <button type="button" className="hud-btn sm" onClick={() => setSettingsOpen(false)}>
+              關閉
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="title-right">
         <CharacterPreview characterId={characterId} className="title-preview" />

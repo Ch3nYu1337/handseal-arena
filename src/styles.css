@@ -4036,3 +4036,75 @@ input[type="range"] {
   margin-left: 6px;
   color: #ffff00;
 }
+
+/* 語音辨識沒起來時的原因說明 */
+.voice-status {
+  position: fixed;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(720px, calc(100vw - 24px));
+  padding: 6px 12px;
+  background: #000000;
+  border: 2px solid #ff7f27;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.voice-status .hud-btn.sm {
+  font-size: 12px;
+  padding: 2px 8px;
+}
+
+/* ---------- 主畫面設定 ---------- */
+.title-settings {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.title-settings-panel {
+  width: min(460px, 100%);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.title-settings-title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.title-settings-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title-settings-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+}
+
+.title-settings-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #cccccc;
+}

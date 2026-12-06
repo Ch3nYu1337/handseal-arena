@@ -85,6 +85,48 @@ export function VoiceKeyword({ voice }: { voice: VoiceTelemetry }) {
   );
 }
 
+/** 麥克風開了，但語音辨識沒跑起來時，直接講原因（不要讓玩家以為壞了） */
+export function VoiceStatus({ voice, onRetry }: { voice: VoiceTelemetry; onRetry?: () => void }) {
+  // 辨識有在跑卻一直沒收到字：多半是麥克風太小聲或系統輸入裝置不對
+  const [quiet, setQuiet] = useState(false);
+  const lastText = useRef(voice.lastTranscript);
+  useEffect(() => {
+    if (voice.lastTranscript !== lastText.current) {
+      lastText.current = voice.lastTranscript;
+      setQuiet(false);
+    }
+  }, [voice.lastTranscript]);
+  useEffect(() => {
+    setQuiet(false);
+    if (!voice.active || !voice.speechActive) return;
+    const t = window.setTimeout(() => setQuiet(true), 15000);
+    return () => window.clearTimeout(t);
+  }, [voice.active, voice.speechActive, voice.lastTranscript]);
+
+  if (!voice.active) return null;
+  const problem = voice.error
+    ? voice.error
+    : !voice.speechSupported
+      ? '這個瀏覽器不支援語音辨識，請用 Chrome 或 Edge（音量加成仍可用）'
+      : !voice.speechActive
+        ? '語音辨識沒有啟動：請確認網路，或改用 Chrome／Edge'
+        : quiet
+          ? '還沒收到辨識結果：靠近麥克風、確認系統輸入裝置，或直接比手勢'
+          : null;
+  if (!problem) return null;
+  return (
+    <div className="voice-status" role="status">
+      <span className="mic-tag" aria-hidden="true">MIC</span>
+      <span>{problem}</span>
+      {onRetry && (
+        <button type="button" className="hud-btn sm" onClick={onRetry}>
+          重試
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function MicCaption({ voice, offset }: { voice: VoiceTelemetry; offset: boolean }) {
   const [line, setLine] = useState('');
   const [key, setKey] = useState(0);

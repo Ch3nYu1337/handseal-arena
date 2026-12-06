@@ -62,6 +62,10 @@ export class VoiceChantEngine {
   private simIdx = -10;
   /** 已經處理到第幾個辨識結果（避免同一句被重複排印） */
   private lastResultCount = 0;
+  /** 語音辨識語言：zh-TW 不行時改試 zh-CN 一次 */
+  private speechLang: 'zh-TW' | 'zh-CN' = 'zh-TW';
+  private speechRetryUsed = false;
+  private speechRetryTimer = 0;
   private peakRms = 0;
   private simImpulse = 0;
 
@@ -190,6 +194,9 @@ export class VoiceChantEngine {
   stop() {
     this.running = false;
     this.recentKeyword = null;
+    this.speechRetryUsed = false;
+    this.speechLang = 'zh-TW';
+    window.clearTimeout(this.speechRetryTimer);
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = 0;
@@ -234,7 +241,7 @@ export class VoiceChantEngine {
 
     try {
       const rec = new SR();
-      rec.lang = 'zh-TW';
+      rec.lang = this.speechLang;
       rec.continuous = true;
       rec.interimResults = true;
       // 多要幾個辨識候選：第一個聽錯，第二、三個常常是對的
@@ -257,10 +264,50 @@ export class VoiceChantEngine {
       rec.onerror = (ev) => {
         // 只有「真的不能辨識」才提示，其餘（沒聽到聲音、中途取消）靜靜恢復
         const reason = String(ev?.error || '');
+        const embedded = (() => {
+          try {
+            return window.top !== window.self;
+          } catch {
+            return true;
+          }
+        })();
         if (reason === 'not-allowed' || reason === 'service-not-allowed') {
-          this.telemetry = { ...this.telemetry, speechActive: false, error: '麥克風或語音辨識被瀏覽器拒絕' };
-        } else if (reason === 'network') {
-          this.telemetry = { ...this.telemetry, speechActive: false, error: '語音辨識需要網路（Chrome／Edge）' };
+          this.telemetry = {
+            ...this.telemetry,
+            speechActive: false,
+            error: embedded
+              ? '這個預覽框不能使用語音辨識，請開平台上的「獨立網址」'
+              : '麥克風或語音辨識被瀏覽器拒絕（請確認已允許麥克風）',
+          };
+          this.onTelemetry(this.telemetry);
+          return;
+        }
+        if (reason === 'network' || reason === 'language-not-supported' || reason === 'service-not-allowed') {
+          // 換一種中文再試一次，仍失敗才顯示訊息
+          if (!this.speechRetryUsed) {
+            this.speechRetryUsed = true;
+            this.speechLang = this.speechLang === 'zh-TW' ? 'zh-CN' : 'zh-TW';
+            this.telemetry = { ...this.telemetry, error: `語音辨識連線失敗，改用 ${this.speechLang} 重試……` };
+            this.onTelemetry(this.telemetry);
+            window.clearTimeout(this.speechRetryTimer);
+            this.speechRetryTimer = window.setTimeout(() => {
+              if (!this.running) return;
+              try {
+                this.recognition?.stop();
+              } catch {
+                // ignore
+              }
+              this.recognition = null;
+              this.startSpeechRecognition();
+            }, 1500);
+            return;
+          }
+          this.telemetry = {
+            ...this.telemetry,
+            speechActive: false,
+            error: '語音辨識連不上（需要 Chrome／Edge 與網路）。音量與音高加成仍可使用。',
+          };
+          this.onTelemetry(this.telemetry);
         }
       };
 
@@ -281,9 +328,12 @@ export class VoiceChantEngine {
 
       rec.start();
       this.recognition = rec;
-      this.telemetry = { ...this.telemetry, speechActive: true };
-    } catch {
-      this.telemetry = { ...this.telemetry, speechActive: false };
+      this.telemetry = { ...this.telemetry, speechActive: true, error: null };
+      this.onTelemetry(this.telemetry);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '語音辨識無法啟動';
+      this.telemetry = { ...this.telemetry, speechActive: false, error: `語音辨識無法啟動（${msg}）` };
+      this.onTelemetry(this.telemetry);
     }
   }
 
