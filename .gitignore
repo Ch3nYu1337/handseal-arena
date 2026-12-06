@@ -8,3 +8,6 @@ dist-ssr
 !.env.example
 .DS_Store
 Thumbs.db
+
+# 設計檢查工具的暫存檔
+.taste-skill
