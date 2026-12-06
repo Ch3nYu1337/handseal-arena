@@ -35,6 +35,10 @@ function TypeLine({ line, instant }: { line: Line; instant: boolean }) {
   );
 }
 
+/**
+ * 旁白只講「你現在該做什麼」：招式名稱與倒數已經在首領頭上，這裡不再重複。
+ * 第二行只在真的需要補充時才出現。
+ */
 function narrate(
   battle: BattleSnapshot,
   handActive: boolean,
@@ -42,7 +46,7 @@ function narrate(
   castActive: boolean,
   recipe: SpellRecipe | null,
   justDodged: boolean
-): [Line, Line] {
+): [Line, Line | null] {
   const boss = BOSSES[battle.bossIndex] || BOSSES[0];
   // 「初選第一・失格怒炎」→「失格怒炎」：旁白用短名，避免一行塞不下
   const name = boss.nameZh.split(/[・·]/).pop()?.trim() || boss.nameZh;
@@ -50,21 +54,15 @@ function narrate(
   const remaining = Math.max(0, intent.remainingSec);
 
   if (battle.phase !== 'fighting') {
-    return [{ text: `* ${name} 擋住了去路。` }, { text: '* ……' }];
+    return [{ text: `* ${name} 擋住了去路。` }, null];
   }
 
   if (battle.bossStaggerSec > 0) {
-    return [
-      { text: `* ${name} 破防了！傷害 +50%！`, extra: ` ${battle.bossStaggerSec.toFixed(1)}s`, tone: 'info' },
-      { text: '* 趁現在結印猛攻！' },
-    ];
+    return [{ text: '* 破防了！趁現在結印猛攻，傷害 +50%！', tone: 'info' }, null];
   }
 
   if (battle.bossOpeningSec > 0) {
-    return [
-      { text: `* ${name} 露出了破綻！`, extra: ` ${battle.bossOpeningSec.toFixed(1)}s`, tone: 'good' },
-      { text: '* 現在出手必定命中！' },
-    ];
+    return [{ text: '* 露出破綻！現在出手必定命中！', tone: 'good' }, null];
   }
 
   if (intent.kind === 'seal_break' && intent.requiredSeals) {
@@ -72,8 +70,12 @@ function narrate(
     const next = intent.requiredSeals[broken];
     if (next) {
       return [
-        { text: `* ${name} 開始了破印儀式！`, extra: ` ${remaining.toFixed(1)}s`, tone: 'warn' },
-        { text: `* 快比「${SEALS[next].gestureShort}」打斷它！（${broken + 1}/${intent.requiredSeals.length}）` },
+        {
+          text: `* 快比「${SEALS[next].gestureShort}」打斷儀式！`,
+          extra: ` ${broken + 1}/${intent.requiredSeals.length}`,
+          tone: 'warn',
+        },
+        null,
       ];
     }
   }
@@ -81,56 +83,54 @@ function narrate(
   if (battle.sealLock && battle.sealLock.sec > 0 && remaining > 1.6) {
     const s = SEALS[battle.sealLock.seal];
     return [
-      { text: `* 你的${s.nameZh}被封住了！`, extra: ` ${battle.sealLock.sec.toFixed(1)}s`, tone: 'warn' },
-      { text: `* 先用其他屬性組合，「${s.gestureShort}」暫時沒反應。` },
+      { text: `* ${s.nameZh}被封住了，先用其他屬性！`, extra: ` ${battle.sealLock.sec.toFixed(1)}s`, tone: 'warn' },
+      null,
     ];
   }
 
   if (intent.kind === 'combo' && remaining <= 3.2) {
     return [
-      { text: `* ${name} 準備連續攻擊「${intent.nameZh}」！`, extra: ` ${remaining.toFixed(1)}s`, tone: 'warn' },
       guarding
-        ? { text: '* 你握緊了拳頭。撐住每一下！', tone: 'good' }
-        : { text: `* ${intent.hits ?? 3} 連擊！握拳格擋，抓準第一下可以反彈。` },
+        ? { text: '* 撐住！每一下都擋下來！', tone: 'good' }
+        : { text: `* 握拳格擋！${intent.hits ?? 3} 連擊要來了！`, tone: 'warn' },
+      null,
     ];
   }
 
   if (intent.kind === 'rain' && remaining <= 3.2) {
     return [
-      { text: `* 頭頂傳來聲音……「${intent.nameZh}」！`, extra: ` ${remaining.toFixed(1)}s`, tone: 'warn' },
-      guarding ? { text: '* 你護住了頭。傷害減半！', tone: 'good' } : { text: '* 從天而降，無法反彈——握拳可以減傷一半。' },
+      guarding
+        ? { text: '* 護住頭了，傷害減半！', tone: 'good' }
+        : { text: '* 握拳護頭！從天而降的攻擊減半！', tone: 'warn' },
+      null,
     ];
   }
 
   if (intent.kind === 'dash' && remaining <= 3.4) {
     return [
-      { text: `* ${name} 壓低身子，準備衝過來！`, extra: ` ${remaining.toFixed(1)}s`, tone: 'warn' },
-      guarding ? { text: '* 你握緊了拳頭。準備反彈！', tone: 'good' } : { text: '* 衝到面前的瞬間握拳，可以完美反彈！' },
+      guarding
+        ? { text: '* 準備好了，衝過來就反彈！', tone: 'good' }
+        : { text: '* 握拳！衝到面前的瞬間可以反彈！', tone: 'warn' },
+      null,
     ];
   }
 
   if (intent.kind === 'lock' && remaining <= 3.2) {
     const s = SEALS[battle.bossWeakness];
-    return [
-      { text: `* ${name} 盯著你的「${s.gestureShort}」……`, extra: ` ${remaining.toFixed(1)}s`, tone: 'warn' },
-      { text: `* 它要封住你的${s.nameZh}！先換其他屬性備戰。` },
-    ];
+    return [{ text: `* 它要封住你的${s.nameZh}，先換其他屬性！`, tone: 'warn' }, null];
   }
 
-  if (intent.kind === 'heavy' && remaining <= 3.8) {
+  if ((intent.kind === 'heavy' && remaining <= 3.8) || (intent.kind === 'attack' && remaining <= 1.6)) {
     return [
-      { text: `* ${name} 正在蓄力「${intent.nameZh}」……`, extra: ` ${remaining.toFixed(1)}s`, tone: 'warn' },
       guarding
-        ? { text: '* 你握緊了拳頭。準備反彈！', tone: 'good' }
-        : { text: '* 握緊拳頭格擋！最後 1.35 秒最有效。' },
+        ? { text: '* 準備好了，打過來就反彈！', tone: 'good' }
+        : { text: '* 握拳格擋！最後一刻可以完美反彈！', tone: 'warn' },
+      null,
     ];
   }
 
   if (justDodged) {
-    return [
-      { text: `* ${name} 輕鬆閃開了你的攻擊。`, tone: 'warn' },
-      { text: '* 完美格擋、破防、破印儀式中，它都閃不掉。' },
-    ];
+    return [{ text: `* 被${name}閃開了！破防或格擋後它閃不掉。`, tone: 'warn' }, null];
   }
 
   if (battle.sealQueue.length >= REQUIRED_SEALS_TO_CAST && recipe) {
@@ -138,26 +138,19 @@ function narrate(
     // 魔力不足時划開也不會發射（奧義除外）：直接講清楚，避免以為手勢壞了
     if (!ult && battle.playerMana < recipe.manaCost) {
       return [
-        { text: `* 三印結成，但魔力不夠施放 ${recipe.nameZh}。`, tone: 'warn' },
-        { text: '* 等 MP 回復後再划開……', extra: ` ${Math.floor(battle.playerMana)}/${recipe.manaCost} MP` },
+        { text: '* 魔力不夠，等 MP 回復再划開……', extra: ` ${Math.floor(battle.playerMana)}/${recipe.manaCost}`, tone: 'warn' },
+        null,
       ];
     }
-    return [
-      { text: ult ? '* 三印共鳴……禁術・天元破 蓄勢待發！' : `* 三印結成。${recipe.nameZh} 蓄勢待發。`, tone: 'good' },
-      { text: castActive ? '* 繼續往兩側划開！' : '* 雙手從胸前中間往兩側划開！' },
-    ];
+    return [{ text: castActive ? '* 繼續往兩側划開！' : '* 雙手從中間往兩側划開，放招！', tone: 'good' }, null];
   }
 
+  if (!handActive) return [{ text: '* 先開啟鏡頭（或模擬鏡頭），用手勢結印。' }, null];
   const lowHp = battle.playerHp < battle.playerMaxHp * 0.42;
-  const target: SealId = lowHp ? 'water' : battle.bossWeakness;
-  const l1: Line = { text: `* ${name} 準備施放「${intent.nameZh}」。`, extra: ` ${remaining.toFixed(1)}s` };
-  if (!handActive) return [l1, { text: '* 請先開啟鏡頭，用手勢結印。' }];
-  return [
-    l1,
-    lowHp
-      ? { text: `* 血量偏低……比「${SEALS.water.gestureShort}」結水印回復。`, tone: 'warn' }
-      : { text: `* 比出「${SEALS[target].gestureShort}」結印——那是它的弱點。` },
-  ];
+  if (lowHp) return [{ text: `* 血量偏低！比「${SEALS.water.gestureShort}」結水印回復。`, tone: 'warn' }, null];
+  const target = SEALS[battle.bossWeakness];
+  const left = REQUIRED_SEALS_TO_CAST - battle.sealQueue.length;
+  return [{ text: `* 比「${target.gestureShort}」結${target.nameZh}打弱點（還差 ${left} 印）。` }, null];
 }
 
 interface CommandProps {
@@ -233,7 +226,16 @@ export function BattleBox({
   const mpPct = Math.max(0, Math.min(100, (battle.playerMana / Math.max(1, battle.playerMaxMana)) * 100));
   const sealsComplete = battle.sealQueue.length >= REQUIRED_SEALS_TO_CAST;
   const ultReady = battle.ultGauge >= 100;
-  const heavyIncoming = fighting && battle.intent.kind === 'heavy' && battle.intent.remainingSec <= 3.8;
+  const r = battle.intent.remainingSec;
+  const k = battle.intent.kind;
+  // 跟旁白「握拳格擋」同一套時間窗：愛心游標跟著跳到「格擋」
+  const heavyIncoming =
+    fighting &&
+    battle.bossStaggerSec <= 0 &&
+    ((k === 'heavy' && r <= 3.8) ||
+      (k === 'dash' && r <= 3.4) ||
+      ((k === 'combo' || k === 'rain') && r <= 3.2) ||
+      (k === 'attack' && r <= 1.6));
 
   const selected: 'seal' | 'guard' | 'ult' | null = !fighting
     ? null
@@ -251,8 +253,9 @@ export function BattleBox({
         ) : (
         <>
         <div className="ut-dialog-text" aria-live="polite">
-          <TypeLine line={l1} instant={reduceMotion} />
-          <TypeLine line={l2} instant={reduceMotion} />
+          {/* 警告（握拳格擋等）要立刻看得到，不跑打字機 */}
+          <TypeLine line={l1} instant={reduceMotion || l1.tone === 'warn'} />
+          {l2 && <TypeLine line={l2} instant={reduceMotion} />}
           <div className="ut-slots" aria-label={`結印 ${battle.sealQueue.length}/${REQUIRED_SEALS_TO_CAST}`}>
             {[0, 1, 2].map((i) => {
               const sId = battle.sealQueue[i];
@@ -338,13 +341,11 @@ export function BattleBox({
       <div className="ut-commands">
         <Command
           label="結印"
-          sub={`${battle.sealQueue.length}/${REQUIRED_SEALS_TO_CAST}`}
           icon={<PixelSprite sprite={SPRITE_HAND_OPEN} palette={{ '#': UT_ORANGE }} size={18} />}
           selected={selected === 'seal'}
         />
         <Command
           label="格擋"
-          sub={battle.guarding ? '中' : undefined}
           icon={<PixelSprite sprite={SPRITE_HAND_FIST} palette={{ '#': UT_ORANGE, d: '#000' }} size={18} />}
           selected={selected === 'guard'}
         />

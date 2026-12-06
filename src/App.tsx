@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BOSSES, REQUIRED_SEALS_TO_CAST, SEALS, resolveSpell } from './data/grimoire';
 import { BattleEngine } from './engine/battleEngine';
 import { VoiceChantEngine } from './audio/voiceEngine';
+import { isEmbedPermissionError, mediaBlockedByEmbed } from './ui/mediaAccess';
 import { spellSynth } from './audio/spellSynth';
 import { utSfx } from './audio/utSfx';
 import { useBattleSfx } from './audio/useBattleSfx';
@@ -450,6 +451,16 @@ export default function App() {
     comboLabel: string | null;
   }>({ pose: 'relaxed', handCount: 2, partingActive: false, comboLabel: null });
   const simUiLastRef = useRef(simUi);
+  /** 被嵌在沒開鏡頭／麥克風權限的預覽框裡（例如比賽平台的預覽） */
+  const mediaBlocked = useMemo(() => mediaBlockedByEmbed('camera') || mediaBlockedByEmbed('microphone'), []);
+  const [embedNotice, setEmbedNotice] = useState(mediaBlocked);
+  useEffect(() => {
+    if (!embedNotice) return;
+    const t = window.setTimeout(() => setEmbedNotice(false), 12000);
+    return () => window.clearTimeout(t);
+  }, [embedNotice]);
+  /** 模擬鏡頭面板的進階按鈕（單指微調、連段示範）預設收起，戰鬥畫面才不會被塞滿 */
+  const [simMore, setSimMore] = useState(false);
   const holdMsRef = useRef(holdMs);
   holdMsRef.current = holdMs;
   const voiceEngineRef = useRef<VoiceChantEngine | null>(null);
@@ -1046,6 +1057,12 @@ export default function App() {
 
   const startCamera = useCallback(async () => {
     if (camRunningRef.current) return;
+    if (mediaBlockedByEmbed('camera')) {
+      // 預覽框不給用鏡頭：提示改開獨立網址，先用模擬鏡頭讓遊戲能玩
+      setEmbedNotice(true);
+      if (!simRunningRef.current) startSimCamera();
+      return;
+    }
     if (simRunningRef.current) stopSimCamera();
     if (!navigator.mediaDevices?.getUserMedia) {
       setHand((prev) => ({ ...prev, error: '瀏覽器不支援鏡頭' }));
@@ -1197,11 +1214,17 @@ export default function App() {
 
       camRafRef.current = requestAnimationFrame(tickCam);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '鏡頭啟動失敗';
       stopCamera();
+      if (isEmbedPermissionError(err)) {
+        setHand({ ...INITIAL_HAND });
+        setEmbedNotice(true);
+        startSimCamera();
+        return;
+      }
+      const msg = err instanceof Error ? err.message : '鏡頭啟動失敗';
       setHand({ ...INITIAL_HAND, error: msg });
     }
-  }, [processDetectedHands, stopCamera, stopSimCamera]);
+  }, [processDetectedHands, stopCamera, stopSimCamera, startSimCamera]);
 
   const toggleCamera = () => {
     if (camRunningRef.current) stopCamera();
@@ -1241,12 +1264,13 @@ export default function App() {
 
   const toggleMic = () => {
     if (voice.active) voiceEngineRef.current?.stop();
+    else if (mediaBlockedByEmbed('microphone')) setEmbedNotice(true);
     else void voiceEngineRef.current?.start();
   };
 
   const enableSensorsAndStart = useCallback(() => {
     if (!hand.active && !hand.loading) void startCamera();
-    if (!voice.active) void voiceEngineRef.current?.start();
+    if (!voice.active && !mediaBlockedByEmbed('microphone')) void voiceEngineRef.current?.start();
     if (!isGuest && battle.phase !== 'fighting') {
       handleStartOrStage(battle.bossIndex);
     }
@@ -1280,6 +1304,7 @@ export default function App() {
     reduceMotion,
     onStart: enableSensorsAndStart,
     onStartSimCam: enableSimCamAndStart,
+    mediaBlocked,
     onNext: handleNextStage,
     onRetry: () => handleStartOrStage(battle.bossIndex),
     onRestartAll: () => handleStartOrStage(0),
@@ -1407,15 +1432,17 @@ export default function App() {
         {/* 左上：標題 + 關卡 + 分數 */}
         <div className="hud-top-left">
           <div className="hud-top-left-row">
-            <div className="hud-brand" title="HandSeal Arena · 結印法師">
-              <HeartIcon size={14} />
-              <span>結印法師</span>
-            </div>
+            {!fighting && (
+              <div className="hud-brand" title="我重生了，這一世我要奪回屬於我的獎狀！">
+                <HeartIcon size={14} />
+                <span>奪回獎狀</span>
+              </div>
+            )}
             {battle.endless ? (
               <span className="hud-endless-badge" title="無盡挑戰模式：血量不重置，每波首領強化">
                 無盡 WAVE {battle.endlessWave} · {Math.round(battle.hpScale * 100)}%
               </span>
-            ) : (
+            ) : fighting ? null : (
               <nav className="hud-stages" aria-label="選擇首領關卡">
                 {BOSSES.map((b, idx) => {
                   const active = idx === battle.bossIndex;
@@ -1435,18 +1462,8 @@ export default function App() {
                 })}
               </nav>
             )}
-            {fighting && !isGuest && (
-              <button
-                type="button"
-                className="hud-btn"
-                onClick={() => handleStartOrStage(battle.bossIndex)}
-                title={battle.endless ? '從第 1 波重新挑戰無盡模式' : '重新開始本幕'}
-              >
-                重來
-              </button>
-            )}
           </div>
-          {(battle.score > 0 || fighting) && (
+          {battle.score > 0 && (
             <div className="hud-score" aria-label={`目前分數 ${battle.score}`}>
               <span>SCORE</span>
               <strong>{String(battle.score).padStart(6, '0')}</strong>
@@ -1457,7 +1474,7 @@ export default function App() {
               )}
             </div>
           )}
-          {activeBuffBadges.length > 0 && (
+          {activeBuffBadges.length > 0 && !fighting && (
             <div className="hud-buff-strip" aria-label="生效中的校園增益">
               {activeBuffBadges.map((b) => (
                 <span
@@ -1480,6 +1497,7 @@ export default function App() {
         {/* 右上：感測器 / 多人 / 選單 */}
         <div className="hud-top-right">
           <div className="hud-toolbar" role="toolbar" aria-label="感測與系統控制">
+            {(!fighting || !simCamActive) && (
             <button
               type="button"
               className={`hud-btn sensor${hand.active && !simCamActive ? ' is-on' : ''}${hand.error ? ' is-error' : ''}`}
@@ -1491,6 +1509,8 @@ export default function App() {
               <span className="hud-dot" aria-hidden="true" />
               {hand.loading ? '載入中' : '鏡頭'}
             </button>
+            )}
+            {(!fighting || simCamActive) && (
             <button
               type="button"
               className={`hud-btn sensor${simCamActive ? ' is-on' : ''}`}
@@ -1501,6 +1521,8 @@ export default function App() {
               <span className="hud-dot" aria-hidden="true" />
               模擬鏡頭
             </button>
+            )}
+            {(!fighting || gestureDemoOpen) && (
             <button
               type="button"
               className={`hud-btn${gestureDemoOpen ? ' is-on' : ''}`}
@@ -1510,6 +1532,7 @@ export default function App() {
             >
               ? 示範
             </button>
+            )}
             <button
               type="button"
               className={`hud-btn sensor${voice.active ? ' is-on' : ''}${voice.error ? ' is-error' : ''}`}
@@ -1527,6 +1550,7 @@ export default function App() {
                 </span>
               )}
             </button>
+            {(!fighting || room || roomDrawerOpen) && (
             <button
               type="button"
               className={`hud-btn${room || roomDrawerOpen ? ' is-on' : ''}`}
@@ -1536,6 +1560,7 @@ export default function App() {
             >
               {room ? `${room.code} ${room.players.length}/4` : '多人'}
             </button>
+            )}
             <button
               type="button"
               className={`hud-btn${menuOpen ? ' is-on' : ''}`}
@@ -1624,6 +1649,55 @@ export default function App() {
                 <span>背景音樂</span>
                 <em>{musicOn ? 'ON' : 'OFF'}</em>
               </button>
+              {fighting && !isGuest && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="hud-menu-item"
+                  onClick={() => {
+                    popScreen();
+                    handleStartOrStage(battle.bossIndex);
+                  }}
+                >
+                  <span className="ut-menu-heart" aria-hidden="true">
+                    <HeartIcon size={14} />
+                  </span>
+                  <span>{battle.endless ? '無盡挑戰重來' : '重新開始本幕'}</span>
+                </button>
+              )}
+              {fighting && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="hud-menu-item"
+                  onClick={() => {
+                    setGestureDemoOpen((v) => !v);
+                    popScreen();
+                  }}
+                >
+                  <span className="ut-menu-heart" aria-hidden="true">
+                    <HeartIcon size={14} />
+                  </span>
+                  <span>手勢示範</span>
+                  <em>{gestureDemoOpen ? 'ON' : 'OFF'}</em>
+                </button>
+              )}
+              {fighting && !simCamActive && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="hud-menu-item"
+                  onClick={() => {
+                    popScreen();
+                    toggleSimCamera();
+                  }}
+                >
+                  <span className="ut-menu-heart" aria-hidden="true">
+                    <HeartIcon size={14} />
+                  </span>
+                  <span>改用模擬鏡頭</span>
+                </button>
+              )}
               <button type="button" role="menuitem" className="hud-menu-item" onClick={() => replaceTopScreen('grimoire')}>
                 <span className="ut-menu-heart" aria-hidden="true">
                   <HeartIcon size={14} />
@@ -1865,6 +1939,15 @@ export default function App() {
                   >
                     {simUi.handCount === 2 ? '雙手' : '單手'}
                   </button>
+                  <button
+                    type="button"
+                    className={`hud-btn sm${simMore ? ' is-on' : ''}`}
+                    onClick={() => setSimMore((v) => !v)}
+                    aria-expanded={simMore}
+                    title="單指微調與連段示範"
+                  >
+                    {simMore ? '收合' : '更多'}
+                  </button>
                   <button type="button" className="hud-btn sm" onClick={stopSimCamera} aria-label="關閉模擬鏡頭">
                     ✕
                   </button>
@@ -1902,6 +1985,8 @@ export default function App() {
                 </button>
               </div>
 
+              {simMore && (
+              <>
               <div className="hud-sim-fingers" role="group" aria-label="單指姿勢微調">
                 {([
                   ['thumb', '拇'],
@@ -1944,6 +2029,8 @@ export default function App() {
                   </button>
                 ))}
               </div>
+              </>
+              )}
             </div>
           )}
 
@@ -1981,6 +2068,22 @@ export default function App() {
 
         {scene === 'battle' && <GameOverScreen {...phaseProps} />}
       </div>
+
+      {embedNotice && (
+        <div className={`ut-box embed-banner${scene === 'battle' ? ' is-battle' : ''}`} role="status">
+          {scene === 'battle' ? (
+            <p>* 預覽框不能用鏡頭／麥克風：請改開平台的「<b>獨立網址</b>」，或改用「模擬鏡頭」。</p>
+          ) : (
+            <p>
+              * 這個預覽框不能用鏡頭和麥克風。要用真的鏡頭與麥克風，請點平台上的「<b>獨立網址（可用麥克風／相機）</b>」開啟。
+              <br />* 現在可以先用「模擬鏡頭」玩（鍵盤 1～4 結印、空白鍵划開）。
+            </p>
+          )}
+          <button type="button" className="hud-btn sm" onClick={() => setEmbedNotice(false)}>
+            知道了
+          </button>
+        </div>
+      )}
 
       {activeModal !== 'none' && (
         <div className="hud-modal-backdrop" onClick={popScreen} role="presentation">

@@ -249,9 +249,13 @@ export function PrologueOverlay({ reduceMotion, onDone }: PrologueOverlayProps) 
       {stage === 'title' && (
         <div className="prologue-title">
           <HeartIcon size={28} />
-          <h1>結印法師</h1>
+          <h1 className="prologue-title-name">
+            我重生了，
+            <br />
+            這一世我要奪回屬於我的獎狀！
+          </h1>
           <p className="prologue-title-en">HANDSEAL ARENA</p>
-          <p className="prologue-title-sub">— 畢典風暴 —</p>
+          <p className="prologue-title-sub">— 再拔一獎・畢典風暴 —</p>
         </div>
       )}
 

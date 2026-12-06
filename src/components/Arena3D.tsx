@@ -2232,9 +2232,17 @@ export function Arena3D({
                     ? '#ff7f27'
                     : '#ffffff';
           const glyph = isStaggered ? '破' : (KIND_GLYPH[kind] ?? '擊');
-          const cx = Math.round(Math.max(30, Math.min(wCss - 30, headPt.x)));
-          const cy = Math.round(Math.max(wCss <= 760 ? 230 : 190, headPt.y));
+          // 唯一的出招預警（招式名＋倒數）：名牌在方塊上方，避開嘴邊的台詞泡泡；不會被首領血條蓋住
+          const label = isStaggered
+            ? `破防 ${snap.bossStaggerSec.toFixed(1)}s`
+            : `${snap.intent.nameZh || KIND_LABEL[kind] || '攻擊'} ${remaining.toFixed(1)}s`;
+          hudCtx.font = `12px ${PIXEL_FONT}`;
+          const lw = Math.ceil(hudCtx.measureText(label).width) + 16;
+          const cx = Math.round(Math.max(lw / 2 + 8, Math.min(wCss - lw / 2 - 8, headPt.x)));
+          const cy = Math.round(Math.max(hudTopSafe + 52, headPt.y));
           const showGlyph = !urgent || blink;
+          utBox(cx - lw / 2, cy - 46, lw, 22, col, '#000000', 2);
+          pixelText(label, cx, cy - 35, 12, urgent && !blink ? '#ffffff' : col, '');
           utBox(cx - 18, cy - 18, 36, 36, col);
           if (showGlyph) pixelText(glyph, cx, cy + 1, 24, col, '');
           // 8 格倒數
@@ -2243,10 +2251,6 @@ export function Arena3D({
           for (let i = 0; i < segs; i++) {
             hudCtx.fillStyle = i < filled ? col : '#333333';
             hudCtx.fillRect(cx - 24 + i * 6, cy + 24, 4, 6);
-          }
-          if (urgent || kind === 'heavy' || kind === 'dash' || isStaggered) {
-            const label = isStaggered ? `破防 ${snap.bossStaggerSec.toFixed(1)}s` : `${KIND_LABEL[kind] ?? '攻擊'} ${remaining.toFixed(1)}s`;
-            pixelText(label, cx, cy + 46, 12, col);
           }
         }
       }
@@ -2261,17 +2265,7 @@ export function Arena3D({
           const big = showIntroShout ? '再拔一獎！！' : vis.bossLineText;
           // 震動感：每 2 幀位移 1px
           const jx = Math.floor(vis.time * 30) % 2;
-          const rect = speechBubble(big, mouthPt.x + jx, mouthPt.y, big.length > 7 ? 24 : 36, side);
-          if (showAttackShout && vis.bossAttackName) {
-            // 招式名放在泡泡正下方，不跟泡泡重疊
-            const label = `* ${vis.bossAttackName}`;
-            hudCtx.font = `24px ${PIXEL_FONT}`;
-            const lw = Math.ceil(hudCtx.measureText(label).width);
-            const lx = Math.max(12, Math.min(wCss - lw - 12, side === 'right' ? rect.x : rect.x + rect.w - lw));
-            hudCtx.textAlign = 'left';
-            pixelText(label, lx, rect.y + rect.h + 20, 24, '#ffe11a');
-            hudCtx.textAlign = 'center';
-          }
+          speechBubble(big, mouthPt.x + jx, mouthPt.y, big.length > 7 ? 24 : 36, side);
         } else if (isIntroActive && introElapsed < 1.52) {
           const full = '校方欺我太甚……';
           const n = Math.min(full.length, Math.floor(introElapsed * 14));
@@ -2302,16 +2296,8 @@ export function Arena3D({
       }
 
       // 破印珠
+      // （要比哪一印由旁白提示，這裡只畫珠子本身）
       if (orbScreenCoords.length > 0) {
-        const bossTop = projectToHud(new THREE.Vector3(bossPos.x, bossPos.y + bossHeadY + 2.2, bossPos.z), wCss, hCss);
-        if (bossTop.visible) {
-          const ty = Math.max(wCss <= 760 ? 214 : wCss <= 1360 ? 194 : 144, Math.min(orbScreenCoords[0].y - 44, bossTop.y));
-          hudCtx.font = `24px ${PIXEL_FONT}`;
-          const text = '* 依序結出破印手勢！';
-          const tw = Math.ceil(hudCtx.measureText(text).width) + 24;
-          utBox(bossTop.x - tw / 2, ty - 20, tw, 40, '#ffe11a');
-          pixelText(text, bossTop.x, ty + 1, 24, '#ffe11a', '');
-        }
         for (const o of orbScreenCoords) {
           const R = o.next ? 20 : 16;
           const border = o.broken ? '#2ee06a' : o.next ? (blink ? '#ffffff' : '#ffe11a') : o.color;

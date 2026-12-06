@@ -2306,6 +2306,21 @@ input[type="range"] {
   color: var(--ut-white);
 }
 
+/* 這一代的標題是一整句，兩行、字小一點才塞得下 */
+.title-logo h1.title-name {
+  font-size: 26px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-shadow: 3px 3px 0 #000;
+}
+
+.prologue-title h1.prologue-title-name {
+  font-size: 34px;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
 .title-logo-en {
   font-size: 24px;
   letter-spacing: 0.2em;
@@ -2728,6 +2743,13 @@ input[type="range"] {
   }
   .title-logo h1 {
     font-size: 36px;
+  }
+  .title-logo h1.title-name {
+    font-size: 17px;
+    letter-spacing: 0.01em;
+  }
+  .prologue-title h1.prologue-title-name {
+    font-size: 24px;
   }
   .char-select-body {
     grid-template-columns: 1fr;
@@ -3745,4 +3767,42 @@ input[type="range"] {
     bottom: calc(var(--safe-bottom, 12px) + 188px);
     width: min(300px, calc(100vw - 24px));
   }
+}
+
+/* ---------- 預覽框不能用鏡頭／麥克風的提示 ---------- */
+.embed-banner {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9000;
+  width: min(680px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* 戰鬥中：縮成左下角的小提示，不擋首領血條、招式預警與戰鬥框 */
+.embed-banner.is-battle {
+  top: auto;
+  bottom: 12px;
+  left: 12px;
+  transform: none;
+  width: min(300px, 34vw);
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.embed-banner p {
+  margin: 0;
+  flex: 1;
+}
+
+.embed-banner b {
+  color: var(--ut-yellow, #ffff00);
+  font-weight: normal;
 }

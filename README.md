@@ -1,4 +1,6 @@
-# HandSeal Arena · 3D 多人共鬥結印法師
+# 我重生了，這一世我要奪回屬於我的獎狀！
+
+> 原名 HandSeal Arena（3D 多人共鬥結印法師）。
 
 NTNU CSIESA × GDGoC 再吃一次黑客松（Haquaso）作品 — 隊伍：雲林找到田（#15）
 

@@ -58,6 +58,8 @@ interface PhaseProps {
   reduceMotion: boolean;
   onStart: () => void;
   onStartSimCam?: () => void;
+  /** 預覽框不給用鏡頭／麥克風：主選項改成模擬鏡頭 */
+  mediaBlocked?: boolean;
   onNext: () => void;
   onRetry: () => void;
   onRestartAll: () => void;
@@ -94,6 +96,7 @@ export function PhasePanel({
   reduceMotion,
   onStart,
   onStartSimCam,
+  mediaBlocked = false,
   onNext,
   onRestartAll,
   onStartBossRush,
@@ -126,20 +129,30 @@ export function PhasePanel({
           className="phase-story"
         />
         <p className="phase-sensors">
-          <span className={camActive ? 'ok' : ''}>鏡頭 {camLoading ? '……' : camActive ? '✓' : '✗'}</span>
-          <span className={micActive ? 'ok' : ''}>麥克風 {micActive ? '✓' : '✗'}</span>
+          {mediaBlocked ? (
+            <span className="phase-tip">預覽框不能用鏡頭／麥克風 → 請改開平台上的「獨立網址」，或先用模擬鏡頭</span>
+          ) : (
+            <>
+              <span className={camActive ? 'ok' : ''}>鏡頭 {camLoading ? '……' : camActive ? '✓' : '✗'}</span>
+              <span className={micActive ? 'ok' : ''}>麥克風 {micActive ? '✓' : '✗'}</span>
+            </>
+          )}
           <span className="phase-tip">結滿 3 印 → 雙手往兩側划開 → 重擊時握拳</span>
         </p>
         <UtMenu
           options={[
-            {
-              label: isGuest ? WAIT_LABEL : sensorsReady ? '開始戰鬥' : '開啟鏡頭與麥克風・開戰',
-              onSelect: onStart,
-              disabled: isGuest,
-            },
-            ...(!camActive && !isGuest && onStartSimCam
-              ? [{ label: '模擬鏡頭・開戰（免實體鏡頭）', onSelect: onStartSimCam }]
-              : []),
+            ...(mediaBlocked && !isGuest && onStartSimCam
+              ? [{ label: camActive ? '開始戰鬥' : '模擬鏡頭・開戰', onSelect: camActive ? onStart : onStartSimCam }]
+              : [
+                  {
+                    label: isGuest ? WAIT_LABEL : sensorsReady ? '開始戰鬥' : '開啟鏡頭與麥克風・開戰',
+                    onSelect: onStart,
+                    disabled: isGuest,
+                  },
+                  ...(!camActive && !isGuest && onStartSimCam
+                    ? [{ label: '模擬鏡頭・開戰（免實體鏡頭）', onSelect: onStartSimCam }]
+                    : []),
+                ]),
             ...(onOpenGestureDemo ? [{ label: '手勢動作示範', onSelect: onOpenGestureDemo }] : []),
             { label: '手勢魔導書', onSelect: onOpenGrimoire },
             ...leave,

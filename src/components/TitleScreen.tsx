@@ -148,9 +148,13 @@ export function TitleScreen({
       <div className="title-left">
         <div className="title-logo">
           <HeartIcon size={22} />
-          <h1>結印法師</h1>
+          <h1 className="title-name">
+            我重生了，
+            <br />
+            這一世我要奪回屬於我的獎狀！
+          </h1>
           <p className="title-logo-en">HANDSEAL ARENA</p>
-          <p className="title-logo-sub">— 畢典風暴 —</p>
+          <p className="title-logo-sub">— 再拔一獎・畢典風暴 —</p>
         </div>
 
         {confirmReset ? (
